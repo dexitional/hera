@@ -745,7 +745,7 @@ export const createContestantFn = createServerFn({ method: 'POST' })
           return await db.insert(contestants).values({
             categoryId: data.get("categoryId") as any,
             name: data.get("name") as string,
-            tagline: data.get("tagline") as string,
+            tagline: String(data.get("tagline") ?? ""),
             order: data.get("order") as any,
             phone,
             ...media,
@@ -806,7 +806,7 @@ export const updateContestantFn = createServerFn({ method: 'POST' })
         .set({
           categoryId: data.get("categoryId") as any,
           name: data.get("name") as string,
-          tagline: data.get("tagline") as string,
+          ...(data.get("tagline") !== null && { tagline: String(data.get("tagline")) }),
           order: data.get("order") as any,
           phone,
           ...media,

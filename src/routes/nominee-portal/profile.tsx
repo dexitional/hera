@@ -29,6 +29,7 @@ function NomineeProfile() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(me.contestant.name ?? "");
   const [tagline, setTagline] = useState(me.contestant.tagline ?? "");
+  const isPageant = me.event.eventType === "pageant";
   const [photo, setPhoto] = useState<File | null>(null);
   // Only what the nominee changed is sent; untouched media stays as it is.
   const [media, setMedia] = useState<NomineeMediaChange>({});
@@ -114,12 +115,15 @@ function NomineeProfile() {
             <input required maxLength={MAX_NAME} value={name} onChange={(e) => setName(e.target.value)} className={input} />
           </label>
 
+          {/* Beauty pageants don't use taglines. */}
+          {!isPageant && (
           <label className="block space-y-1.5">
             <span className="flex justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Tagline <span className="font-normal normal-case tracking-normal text-zinc-500">{tagline.length}/{MAX_TAGLINE}</span>
             </span>
             <input required maxLength={MAX_TAGLINE} placeholder="A short line about you" value={tagline} onChange={(e) => setTagline(e.target.value)} className={input} />
           </label>
+          )}
 
           <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
             <p className="mb-3 text-sm font-semibold text-white">Campaign media <span className="font-normal text-zinc-500">· optional</span></p>
@@ -156,7 +160,7 @@ function NomineeProfile() {
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 pt-16">
                 <span className="rounded-full bg-purple-500/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-100">{me.category.name}</span>
                 <p className="mt-2 break-words text-xl font-extrabold leading-tight text-white">{name || "Your name"}</p>
-                <p className="mt-1 line-clamp-2 text-sm text-zinc-200">{tagline || "Your tagline"}</p>
+                {!isPageant && <p className="mt-1 line-clamp-2 text-sm text-zinc-200">{tagline || "Your tagline"}</p>}
               </div>
             </div>
             <div className="flex items-center justify-between px-4 py-3">

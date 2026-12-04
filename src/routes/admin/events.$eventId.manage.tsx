@@ -2,8 +2,9 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Sliders, FolderTree, UserCheck, Coins, ArrowUpRight, Plus,
   Percent, CircleDollarSign, BarChart3, LayoutGrid, Flame, Pencil,
-  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark,
+  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw,
 } from "lucide-react";
+import { EventResetDialog } from "#/components/admin/EventResetDialog";
 import { exportEventResultsToExcelFn, getEventOverviewFn, updateEventActiveStateFn } from "#/server/tenant-events";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -33,6 +34,10 @@ function ManageEventConsole() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { data: event }: any = useSuspenseQuery(eventOverviewQueryOptions(eventId));
+  // Role from the server-checked admin layout context.
+  const { user: sessionUser }: any = Route.useRouteContext();
+  const isSuperAdmin = sessionUser?.role === "super";
+  const [resetOpen, setResetOpen] = useState(false);
 
   const [isActive, setIsActive] = useState<boolean>(!!event.isActive);
   const [isExportingResults, setIsExportingResults] = useState(false);
@@ -405,6 +410,26 @@ function ManageEventConsole() {
           </Link>
         </div>
       </div>
+
+      {/* Super admins only: wipe chosen parts of the event. */}
+      {isSuperAdmin && (
+        <div className="flex flex-col gap-4 rounded-xl border border-red-900/40 bg-red-950/10 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-bold text-white"><RotateCcw className="h-4 w-4 text-red-400" /> Danger zone: reset event data</h3>
+            <p className="mt-1 text-xs text-zinc-400">
+              Permanently delete this event's votes and payment records, nominees, categories or group chat. The event and its settings stay.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setResetOpen(true)}
+            className="shrink-0 rounded-lg border border-red-700/60 px-4 py-2 text-xs font-semibold text-red-300 hover:bg-red-950/40"
+          >
+            Reset event…
+          </button>
+        </div>
+      )}
+      <EventResetDialog eventId={String(event.id)} open={resetOpen} onClose={() => setResetOpen(false)} />
 
     </div>
   );

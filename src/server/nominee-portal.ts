@@ -7,7 +7,7 @@ import { categories, contestants, events, nomineeAccess } from '../db/schema';
 import { authMiddleware } from '#/middleware/authMiddleware';
 import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
 import { assertContestantAccess, assertEventAccess } from './access-control';
-import { decryptToken, encryptToken, hashToken } from './voter-token';
+import { decryptToken, encryptToken, hashToken, safeEqual } from './voter-token';
 import {
   canonicalCode, clearCodeSignInFailures, clearNomineeSession, currentNominee, generateNomineeCode, isCodeSignInThrottled,
   issueNomineeSession, NOMINEE_CODE_LENGTH, recordCodeSignInFailure, requireNominee,
@@ -151,6 +151,24 @@ export const nomineeSignInFn = createServerFn({ method: 'POST' })
     return { activated: Boolean(row.activatedAt) };
   });
 
+/**
+ * Opening an invite link: make sure this device is signed in as the nominee
+ * the link is for. Another nominee signed in on the same browser (an
+ * organiser checking invites, a shared phone) is replaced, so the portal
+ * always shows the invite's own nominee.
+ */
+export const nomineeOpenInviteFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware])
+  .handler(async ({ data }: any) => {
+    const code = canonicalCode(data?.code);
+    const current = await currentNominee();
+    if (current && code.length === NOMINEE_CODE_LENGTH && safeEqual(current.access.codeHash, hashToken(code))) {
+      return { activated: Boolean(current.access.activatedAt), switched: false };
+    }
+    const result = await nomineeSignInFn({ data: { code } } as any);
+    return { activated: result.activated, switched: true };
+  });
+
 export const nomineeSignOutFn = createServerFn({ method: 'POST' }).handler(async () => {
   clearNomineeSession();
   return { ok: true };
@@ -170,6 +188,7 @@ export const getNomineeMeFn = createServerFn({ method: 'GET' }).handler(async ()
       isActive: n.event.isActive,
       startAt: n.event.startAt?.toISOString() ?? null,
       endAt: n.event.endAt?.toISOString() ?? null,
+      eventType: n.event.eventType,
     },
     activated: Boolean(n.access.activatedAt),
   };
@@ -190,8 +209,10 @@ export const updateNomineeProfileFn = createServerFn({ method: 'POST' })
     const tagline = String(data.get('tagline') ?? '').trim().replace(/\s+/g, ' ');
     if (!name) throw new Error('Please enter your name.');
     if (name.length > MAX_NAME) throw new Error(`Your name can be at most ${MAX_NAME} characters.`);
-    if (!tagline) throw new Error('Please add a short tagline.');
-    if (tagline.length > MAX_TAGLINE) throw new Error(`Your tagline can be at most ${MAX_TAGLINE} characters.`);
+    // Beauty pageants don't use taglines: the field isn't shown, so the stored one is left as it is.
+    const usesTagline = n.event.eventType !== 'pageant';
+    if (usesTagline && !tagline) throw new Error('Please add a short tagline.');
+    if (usesTagline && tagline.length > MAX_TAGLINE) throw new Error(`Your tagline can be at most ${MAX_TAGLINE} characters.`);
 
     const image = data.get('image');
     const imageUrl = await processImageUpload(image instanceof File ? image : null, {
@@ -206,7 +227,7 @@ export const updateNomineeProfileFn = createServerFn({ method: 'POST' })
     await db.transaction(async (tx) => {
       await tx
         .update(contestants)
-        .set({ name, tagline, ...media, ...(imageUrl && { imageUrl }) })
+        .set({ name, ...(usesTagline && { tagline }), ...media, ...(imageUrl && { imageUrl }) })
         .where(eq(contestants.id, n.contestant.id));
       if (!n.access.activatedAt) {
         await tx.update(nomineeAccess).set({ activatedAt: new Date() }).where(eq(nomineeAccess.contestantId, n.contestant.id));

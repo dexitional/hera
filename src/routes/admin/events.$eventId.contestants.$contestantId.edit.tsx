@@ -15,13 +15,15 @@ export const Route = createFileRoute("/admin/events/$eventId/contestants/$contes
     const categories = (result?.categories ?? []).map((r: any) => ({ id: r.category.id, name: r.category.name }));
     // Pageants and reality shows: no category to pick (their hidden one is used).
     const withCategories = !(result?.categories ?? []).some((r: any) => r.category.isDefault);
-    return { data, categories, withCategories };
+    // Beauty pageants don't use taglines.
+    const hideTagline = (result?.categories ?? []).some((r: any) => r.event?.eventType === 'pageant');
+    return { data, categories, withCategories, hideTagline };
   },
   pendingComponent: () => <FormSkeleton />,
 });
 
 function EditContestant() {
   const { eventId } = Route.useParams();
-  const { data, categories, withCategories }: any = Route.useLoaderData();
-  return <ContestantAdminForm data={{ data: data[0], categories, eventId, withCategories }} />;
+  const { data, categories, withCategories, hideTagline }: any = Route.useLoaderData();
+  return <ContestantAdminForm data={{ data: data[0], categories, eventId, withCategories, hideTagline }} />;
 }

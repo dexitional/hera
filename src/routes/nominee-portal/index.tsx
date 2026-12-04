@@ -1,8 +1,8 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowRight, Check, Clock, Copy, ExternalLink, Megaphone, Pencil, QrCode } from "lucide-react";
+import { ArrowRight, Check, Clock, Copy, ExternalLink, Loader2, Megaphone, Pencil, QrCode } from "lucide-react";
 import ShareMenu from "#/components/ShareMenu";
-import { getNomineeMeFn } from "#/server/nominee-portal";
+import { getNomineeMeFn, nomineeOpenInviteFn } from "#/server/nominee-portal";
 import { NomineeDashboard, PANEL } from "#/components/nominee/NomineeDashboard";
 import { ChatSummaryCard } from "#/components/nominee/ChatSummaryCard";
 import { SignInPanel } from "#/components/nominee/SignInPanel";
@@ -12,10 +12,12 @@ export const Route = createFileRoute("/nominee-portal/")({
   validateSearch: (search: Record<string, unknown>) => ({
     code: typeof search.code === "string" ? search.code.slice(0, 16) : undefined,
   }),
-  loader: async () => {
+  loaderDeps: ({ search }) => ({ code: search.code }),
+  loader: async ({ deps }) => {
     const me = await getNomineeMeFn();
     // First sign-in: the profile has to be completed before anything else.
-    if (me && !me.activated) throw redirect({ to: "/nominee-portal/profile" });
+    // Not when an invite link is being opened: it may be for another nominee.
+    if (me && !me.activated && !deps.code) throw redirect({ to: "/nominee-portal/profile" });
     return { me };
   },
   head: () => ({ meta: [{ title: "Nominee Portal | Heravote" }, { name: "robots", content: "noindex" }] }),
@@ -173,5 +175,47 @@ function Overview({ me }: { me: any }) {
 function NomineePortal() {
   const { me } = Route.useLoaderData();
   const { code } = Route.useSearch();
-  return me ? <Overview me={me} /> : <SignInPanel initialCode={code} />;
+  const router = useRouter();
+  // An invite link opened while a nominee is already signed in on this
+  // device: switch to the invite's nominee (or confirm it's the same one)
+  // before showing anything, so the page never shows someone else's data.
+  const [opening, setOpening] = useState(Boolean(me && code));
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!me || !code) return;
+    let cancelled = false;
+    nomineeOpenInviteFn({ data: { code } } as any)
+      .then(async (r: any) => {
+        if (cancelled) return;
+        await router.invalidate();
+        await router.navigate({ to: r.activated ? "/nominee-portal" : "/nominee-portal/profile", search: r.activated ? { code: undefined } : undefined, replace: true } as any);
+        setOpening(false);
+      })
+      .catch((e: any) => {
+        if (cancelled) return;
+        setInviteError(e?.message ?? "That invite link isn't valid.");
+        setOpening(false);
+      });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code]);
+
+  if (!me) return <SignInPanel initialCode={code} />;
+  if (opening) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-sm text-zinc-400">
+        <Loader2 className="h-6 w-6 animate-spin text-purple-300" /> Opening your invite…
+      </div>
+    );
+  }
+  return (
+    <>
+      {inviteError && (
+        <div role="alert" className="mb-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          {inviteError} You're still signed in as <b className="text-white">{me.contestant.name}</b>.
+        </div>
+      )}
+      <Overview me={me} />
+    </>
+  );
 }

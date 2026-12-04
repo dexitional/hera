@@ -2,7 +2,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Check, Copy, KeyRound, Loader2, MessageSquareText, RotateCcw, Send, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { nomineeInviteFn } from '#/server/nominee-portal'
 
 export type InviteTarget = { id: string; name: string; phone: string | null; eventId: string }
@@ -47,10 +47,18 @@ export function NomineeInviteDialog({ target, onClose }: { target: InviteTarget 
   const queryClient = useQueryClient()
   const [result, setResult] = useState<InviteResult | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  // Closing sets target to null, but the dialog still renders once more (and
+  // during its exit) with the previous result: keep showing the last nominee
+  // instead of reading a null target (that crashed the page on close).
+  const lastTarget = useRef<InviteTarget | null>(target)
+  if (target) lastTarget.current = target
+  const shown = target ?? lastTarget.current
 
   const invite = useMutation({
-    mutationFn: (action: 'prepare' | 'sms' | 'reset') =>
-      nomineeInviteFn({ data: { contestantId: target!.id, action } } as any) as Promise<InviteResult>,
+    mutationFn: (action: 'prepare' | 'sms' | 'reset') => {
+      if (!shown) throw new Error('Choose a nominee to invite.')
+      return nomineeInviteFn({ data: { contestantId: shown.id, action } } as any) as Promise<InviteResult>
+    },
     onSuccess: (r) => {
       setResult(r)
       queryClient.invalidateQueries({ queryKey: ['contestants-admin'] })
@@ -66,7 +74,7 @@ export function NomineeInviteDialog({ target, onClose }: { target: InviteTarget 
   }, [target?.id])
 
   const message = result
-    ? `Hi ${target?.name}, you're a nominee on Heravote. Sign in and follow your votes here: ${result.link} . Your access code: ${result.code}. Keep it private: it is your password.`
+    ? `Hi ${shown?.name}, you're a nominee on Heravote. Sign in and follow your votes here: ${result.link} . Your access code: ${result.code}. Keep it private: it is your password.`
     : ''
 
   return (
@@ -77,7 +85,7 @@ export function NomineeInviteDialog({ target, onClose }: { target: InviteTarget 
           <div className="flex items-start justify-between gap-3">
             <div>
               <DialogPrimitive.Title className="flex items-center gap-2 text-sm font-bold text-white">
-                <KeyRound className="h-4 w-4 text-purple-400" /> Invite {target?.name}
+                <KeyRound className="h-4 w-4 text-purple-400" /> Invite {shown?.name}
               </DialogPrimitive.Title>
               <DialogPrimitive.Description className="mt-1 text-xs text-zinc-400">
                 The nominee opens the link (or enters this code at /nominee-portal) and completes their profile. The code works like a password: share it only with this nominee.
@@ -134,15 +142,15 @@ export function NomineeInviteDialog({ target, onClose }: { target: InviteTarget 
                     {invite.isPending && invite.variables === 'sms' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
                     {result.smsSent ? 'Send again' : 'Send by SMS'}
                   </button>
-                ) : (
+                ) : shown ? (
                   <Link
                     to="/admin/events/$eventId/contestants/$contestantId/edit"
-                    params={{ eventId: target!.eventId, contestantId: target!.id }}
+                    params={{ eventId: shown.eventId, contestantId: shown.id }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 hover:text-white"
                   >
                     Add a phone to send by SMS
                   </Link>
-                )}
+                ) : null}
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(message)}`}
                   target="_blank"
