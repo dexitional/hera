@@ -87,6 +87,7 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
             name: contestants.name,
             tagline: contestants.tagline,
             imageUrl: contestants.imageUrl,
+            flyerUrl: contestants.flyerUrl,
             code: contestants.code,
             order: contestants.order,
             categoryId: contestants.categoryId,
@@ -146,6 +147,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
       event: {
         id: row.event.id,
         title: row.event.title,
+        imageUrl: row.event.imageUrl,
         startAt: row.event.startAt,
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,
@@ -156,6 +158,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
         name: c.name,
         tagline: c.tagline,
         imageUrl: c.imageUrl,
+        flyerUrl: c.flyerUrl,
         code: c.code,
         order: c.order,
       })),
@@ -191,6 +194,7 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
       event: {
         id: row.event.id,
         title: row.event.title,
+        imageUrl: row.event.imageUrl,
         startAt: row.event.startAt,
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,

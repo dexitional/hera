@@ -52,20 +52,22 @@ function RouteComponent() {
       <main className="w-full">
         <section className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 pt-6 sm:pt-10 lg:pt-14 pb-8 animate-in fade-in slide-in-from-top-4 duration-500">
           <div className="flex flex-col gap-4">
-            <div className="mb-2">
+            {/* Back button on the same line as the title. */}
+            <div className="flex items-center gap-3 mb-2">
               <Link
                 to="/events"
-                className="p-2 w-10 h-10 flex items-center justify-center rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40 inline-flex"
+                aria-label="Back to events"
+                className="p-2 w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40"
               >
                 <ArrowLeft className="w-5 h-5 text-purple-400" />
               </Link>
+              <h1
+                className="min-w-0 text-2xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white leading-tight break-words"
+                style={{ fontFamily: "Inter, sans-serif" }}
+              >
+                {event.title}
+              </h1>
             </div>
-            <h1
-              className="text-2xl sm:text-2xl md:text-3xl font-extrabold tracking-tight text-white leading-tight mb-2"
-              style={{ fontFamily: "Inter, sans-serif" }}
-            >
-              {event.title}
-            </h1>
             <p className="text-sm text-zinc-400 mb-3">{event.description}</p>
 
             <div className="flex items-center gap-3 text-xs sm:text-sm text-zinc-400 mb-1 flex-wrap">

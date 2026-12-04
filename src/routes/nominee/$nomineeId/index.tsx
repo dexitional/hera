@@ -7,6 +7,7 @@ import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { Award, ArrowLeft, Clapperboard, Image as ImageIcon, QrCode, ThumbsUp, User } from 'lucide-react'
 import { MediaPlayer } from '#/components/media/MediaEmbed'
+import NomineeBackdrop from '#/components/event/NomineeBackdrop'
 
 const nomineeQueryOptions = (nomineeId: any) => ({
   queryKey: ["nominee-page", nomineeId],
@@ -109,14 +110,18 @@ function RouteComponent() {
                     column beside it (the photo fills it, uncropped, on a blurred
                     backdrop of itself); stacked on phones it keeps its own shape, capped at 42% of the screen height. */}
                 <div className="relative min-h-[200px] sm:min-h-[320px]! rounded-3xl overflow-hidden bg-slate-800/40 animate-in fade-in slide-in-from-left-4 duration-500 delay-100 fill-mode-both">
+                  {/* Background: the nominee's flyer, else the event logo, else a blur of the photo. */}
+                  <NomineeBackdrop flyerUrl={nominee.flyerUrl} eventImageUrl={nominee.event.imageUrl} />
                   {nominee.imageUrl ? (
                     <>
-                      <img
-                        src={nominee.imageUrl}
-                        alt=""
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
-                      />
+                      {!(nominee.flyerUrl || nominee.event.imageUrl) && (
+                        <img
+                          src={nominee.imageUrl}
+                          alt=""
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl"
+                        />
+                      )}
                       <div className="flex w-full items-center justify-center lg:absolute! lg:inset-0!">
                         <img
                           alt={nominee.name}
@@ -128,8 +133,8 @@ function RouteComponent() {
                       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>
                     </>
                   ) : (
-                    <div className="flex min-h-[200px] sm:min-h-[320px]! items-center justify-center">
-                      <User className="w-16 h-16 sm:w-24 sm:h-24! text-zinc-600" />
+                    <div className="relative flex min-h-[200px] sm:min-h-[320px]! items-center justify-center">
+                      <User className="w-16 h-16 sm:w-24 sm:h-24! text-zinc-400" />
                     </div>
                   )}
                 </div>
