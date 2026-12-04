@@ -83,8 +83,8 @@ export default function NomineeGrid({
                   className="rounded-3xl bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 overflow-hidden hover:border-slate-600/40 transition-all duration-300 group shadow-lg relative animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
                 >
                   <div className="relative h-72 w-full overflow-hidden bg-slate-800/40">
-                    {/* Background: the nominee's flyer, else the event logo; the photo sits on top, whole. */}
-                    {backdrop && <NomineeBackdrop flyerUrl={contestant.flyerUrl} eventImageUrl={event.imageUrl} />}
+                    {/* Background: the nominee's flyer, else the event logo, behind frosted glass; the photo sits on top, whole. */}
+                    {backdrop && <NomineeBackdrop flyerUrl={contestant.flyerUrl} eventImageUrl={event.imageUrl} glass />}
                     {contestant.imageUrl ? (
                       <div className="relative w-full h-full">
                         <img
