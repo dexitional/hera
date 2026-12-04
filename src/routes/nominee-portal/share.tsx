@@ -171,7 +171,9 @@ async function drawPoster(canvas: HTMLCanvasElement, o: {
     if (o.photo) {
       const sc = Math.max(size / o.photo.width, size / o.photo.height);
       const dw = o.photo.width * sc, dh = o.photo.height * sc;
-      ctx.drawImage(o.photo, px + (size - dw) / 2, py + (size - dh) / 2, dw, dh);
+      // Anchored to the top (centred across): a portrait keeps the head and
+      // loses only the bottom, instead of being cut at both ends.
+      ctx.drawImage(o.photo, px + (size - dw) / 2, py, dw, dh);
     } else {
       ctx.fillStyle = t.accent;
       ctx.font = font(900, size * 0.35);
