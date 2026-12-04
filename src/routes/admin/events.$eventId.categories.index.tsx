@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Edit2,
@@ -36,9 +36,13 @@ export const Route = createFileRoute("/admin/events/$eventId/categories/")({
   component: CategoriesDirectory,
   loader: async ({ context, params }: any) => {
     const eventId = params.eventId;
-    await context.queryClient.ensureQueryData(categoriesQueryOptions({
+    const result: any = await context.queryClient.ensureQueryData(categoriesQueryOptions({
       eventId, page: 1, pageSize: CATEGORIES_PAGE_SIZE, searchQuery: "",
     }));
+    // Pageants and reality shows have no categories to manage.
+    if ((result?.categories ?? []).some((r: any) => r.category?.isDefault)) {
+      throw redirect({ to: "/admin/events/$eventId/manage", params: { eventId } });
+    }
   },
   pendingComponent: () => <TableSkeleton />,
 });

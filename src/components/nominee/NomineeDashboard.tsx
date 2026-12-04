@@ -268,6 +268,9 @@ export function NomineeDashboard({ contestantId, aside }: { contestantId: string
     )
   } else {
     const { own, rank, standings } = data
+    // Reality shows with cycles: rank and standings cover only the current cycle.
+    const cycle: { label: string; endsAt: string } | null = data.cycle ?? null
+    const ranked = cycle ? (own.cycle ?? 0) : own.total
     const series: { date: string; votes: number }[] = own.series
     const visible = series.slice(-Math.min(series.length, RANGES.find((r) => r.key === range)!.days))
     const today = series[series.length - 1]?.votes ?? 0
@@ -291,20 +294,24 @@ export function NomineeDashboard({ contestantId, aside }: { contestantId: string
     }
     if (perPayment > 0) insights.push({ icon: Sparkles, text: <>Each supporter buys about <b className="text-white">{perPayment.toFixed(perPayment >= 10 ? 0 : 1)}</b> votes on average.</> })
     if (ahead) insights.push({ icon: Trophy, text: <><b className="text-white">{n(ahead.votes - me.votes + 1)}</b> more votes would move you up to <b className="text-white">{ordinal(ahead.rank)}</b>.</> })
-    else if (me && me.rank === 1 && standings.length > 1) insights.push({ icon: Trophy, text: <>You're leading your category by <b className="text-white">{n(me.votes - (standings[1]?.votes ?? 0))}</b> votes.</> })
+    else if (me && me.rank === 1 && standings.length > 1) insights.push({ icon: Trophy, text: <>You're leading by <b className="text-white">{n(me.votes - (standings[1]?.votes ?? 0))}</b> votes.</> })
 
     main = (
       <div className="space-y-4" style={VIZ_VARS}>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Reveal delay={0}><Stat label="Total votes" value={own.total} hint={`from ${n(own.payments)} ${own.payments === 1 ? 'payment' : 'payments'}`} icon={Vote} /></Reveal>
+          <Reveal delay={0}>
+            {cycle
+              ? <Stat label="This cycle" value={own.cycle ?? 0} hint={`resets ${new Date(cycle.endsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${n(own.total)} all time`} icon={Vote} />
+              : <Stat label="Total votes" value={own.total} hint={`from ${n(own.payments)} ${own.payments === 1 ? 'payment' : 'payments'}`} icon={Vote} />}
+          </Reveal>
           <Reveal delay={70}><Stat label="Today" value={today} icon={Flame} delta={<DeltaBadge delta={{ pct: pct(today, yesterday), label: 'vs yesterday' }} />} hint="vs yesterday" /></Reveal>
           <Reveal delay={140}><Stat label="Last 7 days" value={last7} icon={CalendarDays} delta={prev7 !== null ? <DeltaBadge delta={{ pct: pct(last7, prev7), label: 'vs the 7 days before' }} /> : undefined} hint={prev7 !== null ? 'vs the 7 days before' : undefined} /></Reveal>
           <Reveal delay={210}>
             <Stat
               label="Your rank"
               icon={Trophy}
-              display={own.total > 0 ? ordinal(rank.position) : '—'}
-              hint={own.total > 0 ? (rank.position === 1 ? `of ${rank.of} · leading` : `of ${rank.of} in your category`) : 'Shows once you have votes'}
+              display={ranked > 0 ? ordinal(rank.position) : '—'}
+              hint={ranked > 0 ? (rank.position === 1 ? `of ${rank.of} · leading` : `of ${rank.of}${cycle ? ' this cycle' : ''}`) : cycle ? 'Shows once you have votes this cycle' : 'Shows once you have votes'}
             />
           </Reveal>
         </div>

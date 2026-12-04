@@ -90,7 +90,7 @@ async function loadNominee(contestantId: string) {
         phone: contestants.phone,
         categoryId: contestants.categoryId,
       },
-      category: { id: categories.id, name: categories.name },
+      category: { id: categories.id, name: categories.name, isDefault: categories.isDefault },
       event: { id: events.id, title: events.title, imageUrl: events.imageUrl, isActive: events.isActive, startAt: events.startAt, endAt: events.endAt },
       access: { codeHash: nomineeAccess.codeHash, activatedAt: nomineeAccess.activatedAt },
     })

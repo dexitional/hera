@@ -4,9 +4,10 @@ import {
   UserPlus, Search, Edit2, Trash2,
   Award, Filter, User, ChevronDown,
   ArrowLeft,
-  Hash, KeyRound,
+  Hash, KeyRound, FileSpreadsheet,
 } from "lucide-react";
 import { NomineeInviteDialog, type InviteTarget } from "#/components/admin/NomineeInviteDialog";
+import { NomineeImportDialog } from "#/components/admin/NomineeImportDialog";
 import { deleteContestantFn, getContestantsFn } from "#/server/tenant-events";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TableSkeleton } from "#/components/ui/skeleton";
@@ -75,8 +76,10 @@ function ContestantsDirectory() {
     activatedAt: r.access?.activatedAt ?? null,
   }));
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const uniqueCategories = ["ALL", ...(data?.categoryNames ?? [])];
+  const withCategories = data?.withCategories !== false;
   const totalCount: number = data?.pagination?.totalCount ?? 0;
   const totalPages: number = Math.max(data?.pagination?.totalPages ?? 1, 1);
   const isFetchingContestants = !data;
@@ -127,11 +130,18 @@ function ContestantsDirectory() {
         <div>
           <h1 className="text-xl font-bold text-white tracking-tight">Nominees & Contestants Manager</h1>
           <p className="text-xs text-zinc-400 mt-1">
-            Enroll participants, verify profile images, and assign them to their voting category.
+            {withCategories ? "Enroll participants, verify profile images, and assign them to their voting category." : "Enroll participants and verify their profile images."}
           </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="flex items-center gap-2 border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs px-3.5 py-2 rounded-lg font-medium transition-all"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" /> Import from Excel
+          </button>
           <Link
             to="/admin/events/$eventId/contestants/new"
             params={{ eventId }}
@@ -156,7 +166,7 @@ function ContestantsDirectory() {
           <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-zinc-500" />
         </div>
 
-        <div className="relative w-full sm:w-auto" ref={dropdownRef}>
+        <div className={`relative w-full sm:w-auto ${withCategories ? "" : "hidden"}`} ref={dropdownRef}>
           <button
             type="button"
             onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
@@ -200,7 +210,7 @@ function ContestantsDirectory() {
             <thead>
               <tr className="border-b border-zinc-800/60 bg-zinc-900/20 text-zinc-400 text-[11px] font-bold uppercase tracking-wider select-none">
                 <th className="px-6 py-4">Contestant Identity</th>
-                <th className="px-6 py-4">Category</th>
+                <th className="px-6 py-4">{withCategories ? "Category" : "Order"}</th>
                 <th className="px-6 py-4">Code</th>
                 <th className="px-6 py-4">Portal</th>
                 <th className="px-6 py-4 text-right">Actions</th>
@@ -238,9 +248,11 @@ function ContestantsDirectory() {
                       <div className="flex items-center gap-2">
                         <Award className="w-3.5 h-3.5 text-purple-400" />
                         <div className="flex flex-col">
-                          <span className="w-fit font-medium text-zinc-300 text-xs bg-zinc-900 border border-zinc-800 px-2 py-1 rounded">
-                            {contestant.categoryName}
-                          </span>
+                          {withCategories && (
+                            <span className="w-fit font-medium text-zinc-300 text-xs bg-zinc-900 border border-zinc-800 px-2 py-1 rounded">
+                              {contestant.categoryName}
+                            </span>
+                          )}
                           <span className="text-[11px] text-zinc-500 font-mono mt-0.5">Order: #{contestant.order ?? '—'}</span>
                         </div>
                       </div>
@@ -358,6 +370,7 @@ function ContestantsDirectory() {
       </div>
 
       <NomineeInviteDialog target={inviteTarget} onClose={() => setInviteTarget(null)} />
+      <NomineeImportDialog eventId={eventId} open={importOpen} onClose={() => setImportOpen(false)} />
     </div>
   );
 }

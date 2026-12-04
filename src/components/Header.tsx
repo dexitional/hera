@@ -59,9 +59,12 @@ export default function Header() {
           >
             About
           </Link>
-          {/* <a className="text-base font-medium transition-colors text-white hover:text-purple-400" href="/blog">
+          <Link
+            className="text-base font-medium transition-colors text-white hover:text-purple-400"
+            to="/blog"
+          >
             Blog
-          </a> */}
+          </Link>
           <Link
             className="text-base font-medium transition-colors text-white hover:text-purple-400"
             to="/contact"
@@ -290,12 +293,13 @@ export default function Header() {
             >
               About
             </a>
-            {/* <a
+            <a
               className="block py-2 text-base font-medium transition-colors text-white hover:text-purple-400"
               href="/blog"
+              onClick={() => setMobileNavOpen(false)}
             >
               Blog
-            </a> */}
+            </a>
             {/* <a
               className="block py-2 text-base font-medium transition-colors text-white hover:text-purple-400 flex items-center gap-2"
               href="/tickets"
@@ -341,6 +345,15 @@ export default function Header() {
                 onClick={() => setMobileNavOpen(false)}
               >
                 Sign In
+              </a>
+            )}
+            {!user && (
+              <a
+                className="block w-full text-center px-5 py-2 rounded-full border-2 border-white/20 text-white font-semibold text-base hover:bg-white/5 transition-colors"
+                href="/auth/signup"
+                onClick={() => setMobileNavOpen(false)}
+              >
+                Sign Up
               </a>
             )}
             {user && (

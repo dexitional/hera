@@ -8,13 +8,14 @@ import { convertToFormData } from "#/lib/utils";
 import { NomineeMediaFields } from "#/components/media/NomineeMediaFields";
 import { toUserMessage } from "#/lib/errors";
 
-export default function ContestantAdminForm({ data: { data, categories, eventId } }: any) {
+export default function ContestantAdminForm({ data: { data, categories, eventId, withCategories = true } }: any) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState<any>({
+    // Pageants and reality shows pass just their hidden category.
     categoryId: data?.categoryId || (categories && categories[0]?.id),
     name: data?.name,
     imageUrl: data?.imageUrl,
@@ -157,7 +158,7 @@ export default function ContestantAdminForm({ data: { data, categories, eventId 
                           {isEditMode ? `Edit Contestant` : `Enroll New Contestant`}
                         </h3>
                         <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                          Add a contestant to a specific category. Portrait images are accepted and processed.
+                          {withCategories ? "Add a contestant to a specific category." : "Add a contestant to this event."} Portrait images are accepted and processed.
                         </p>
                       </div>
                     </div>
@@ -165,8 +166,8 @@ export default function ContestantAdminForm({ data: { data, categories, eventId 
                     {/* Inputs fields block */}
                     <div className="divide-y divide-zinc-800/60 bg-zinc-900/40">
 
-                      {/* Category Picker Dropdown */}
-                      <div className="px-6 py-5">
+                      {/* Category Picker Dropdown (dinners only) */}
+                      <div className={`px-6 py-5 ${withCategories ? "" : "hidden"}`}>
                         <div className="relative text-sm flex flex-col gap-2 md:grid md:grid-cols-12 items-start">
                           <div className="col-span-4 flex flex-col pt-1.5">
                             <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -306,7 +307,7 @@ export default function ContestantAdminForm({ data: { data, categories, eventId 
                               <Hash className="absolute left-3 w-4 h-4 text-zinc-500" />
                             </div>
                             <div className="text-zinc-500 text-xs mt-2">
-                              Specify how contestants are arranged within their category.
+                              {withCategories ? "Specify how contestants are arranged within their category." : "Specify how contestants are arranged on the event page."}
                             </div>
                           </div>
                         </div>

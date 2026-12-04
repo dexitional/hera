@@ -87,6 +87,12 @@ export const events = pgTable('events', {
   // set by a super admin. Organiser's share = gross - gross * pct / 100.
   platformFeePercent: numeric('platform_fee_percent', { precision: 5, scale: 2, mode: 'number' }).default(0).notNull(),
   isActive: boolean('is_active').default(false).notNull(),
+  // dinner (Event -> Categories -> Nominees), pageant or reality_show (Event ->
+  // Nominees; one hidden default category holds them). See lib/event-types.ts.
+  eventType: text('event_type').default('dinner').notNull(),
+  // Reality shows only: none | weekly | monthly. Vote counts restart each
+  // cycle, counted from startAt (or createdAt). Transactions are never removed.
+  votingCycle: text('voting_cycle').default('none').notNull(),
   // What nominees see on their portal dashboard, set by the event's admin:
   //   hidden    -> no vote figures at all
   //   own       -> their own votes, trend and rank in the category
@@ -109,6 +115,8 @@ export const events = pgTable('events', {
   feePercentRange: check('events_platform_fee_percent_range', sql`${t.platformFeePercent} >= 0 and ${t.platformFeePercent} <= 100`),
   nomineeResultsViewValues: check('events_nominee_results_view_values', sql`${t.nomineeResultsView} in ('hidden', 'own', 'standings')`),
   settlementTypeValues: check('events_settlement_type_values', sql`${t.settlementType} is null or ${t.settlementType} in ('momo', 'bank')`),
+  eventTypeValues: check('events_event_type_values', sql`${t.eventType} in ('dinner', 'pageant', 'reality_show')`),
+  votingCycleValues: check('events_voting_cycle_values', sql`${t.votingCycle} in ('none', 'weekly', 'monthly')`),
 }));
 
 export const categories = pgTable('categories', {
@@ -117,9 +125,14 @@ export const categories = pgTable('categories', {
   name: text('name').notNull(),
   description: text('description').notNull(),
   code: text('code').notNull(), 
+  // The hidden category holding every nominee of an event without categories
+  // (pageants, reality shows). Never shown to voters or organisers.
+  isDefault: boolean('is_default').default(false).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (t) => ({
-  eventCodeUniq: unique().on(t.eventId, t.code) 
+  eventCodeUniq: unique().on(t.eventId, t.code),
+  // At most one hidden category per event.
+  defaultPerEvent: uniqueIndex('categories_one_default_per_event').on(t.eventId).where(sql`${t.isDefault}`),
 }));
 
 export const contestants = pgTable('contestants', {
@@ -224,6 +237,27 @@ export const platformSettings = pgTable('platform_settings', {
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
   updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
 });
+
+// Public blog posts at /blog, written by super admins (Content in the admin).
+// `content` is Markdown, rendered with HTML escaped (src/lib/markdown.ts).
+export const blogPosts = pgTable('blog_posts', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  slug: text('slug').notNull(),
+  title: text('title').notNull(),
+  excerpt: text('excerpt'),
+  content: text('content').notNull().default(''),
+  coverImageUrl: text('cover_image_url'),
+  status: text('status').notNull().default('draft'), // draft | published
+  // Set the first time the post is published; kept when it's edited later.
+  publishedAt: timestamp('published_at', { mode: 'date' }),
+  authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (t) => ({
+  slugUniq: uniqueIndex('blog_posts_slug_uniq').on(t.slug),
+  publishedIdx: index('blog_posts_published_idx').on(t.status, t.publishedAt),
+  statusValid: check('blog_posts_status_valid', sql`${t.status} in ('draft', 'published')`),
+}));
 
 // Money paid out of an event's revenue to the organiser (recorded by a super
 // admin; the payout itself happens outside the app). Never deleted: mistakes

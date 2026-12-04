@@ -7,7 +7,9 @@ import {
   Users,
 } from "lucide-react";
 import { getEventFinalResultsFn } from "#/server/tenant-events";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { usesCategories } from "#/lib/event-types";
 import moment from "moment";
 import { PanelSkeleton } from "#/components/ui/skeleton";
 
@@ -30,9 +32,11 @@ interface CategoryResult {
   contestants: ContestantResult[];
 }
 
-const eventResultsQueryOptions = (eventId: any) => ({
-  queryKey: ["event-final-results", eventId],
-  queryFn: () => getEventFinalResultsFn({ data: { eventId } } as any),
+// cycle: reality shows with voting cycles; undefined = the current cycle, "all" = every vote.
+const eventResultsQueryOptions = (eventId: any, cycle?: string) => ({
+  queryKey: ["event-final-results", eventId, cycle ?? "current"],
+  queryFn: () => getEventFinalResultsFn({ data: { eventId, cycle } } as any),
+  placeholderData: keepPreviousData,
 });
 
 export const Route = createFileRoute("/admin/events/$eventId/results")({
@@ -160,8 +164,12 @@ function CategorySection({ category }: { category: CategoryResult }) {
 
 function EventFinalResultsPage() {
   const { eventId } = Route.useParams();
-  const { data }: any = useSuspenseQuery(eventResultsQueryOptions(eventId));
+  const [cycle, setCycle] = useState<string | undefined>(undefined);
+  const { data: initial }: any = useSuspenseQuery(eventResultsQueryOptions(eventId));
+  const { data: picked }: any = useQuery({ ...eventResultsQueryOptions(eventId, cycle), enabled: cycle !== undefined });
+  const data = cycle !== undefined && picked ? picked : initial;
   const { event, stats, categories } = data;
+  const withCategories = usesCategories(event.eventType);
 
   return (
     <div className="min-h-screen py-8 print:bg-white print:py-0 print:[color-adjust:exact] print:[-webkit-print-color-adjust:exact]">
@@ -196,12 +204,27 @@ function EventFinalResultsPage() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Management Console
         </Link>
+        <div className="flex items-center gap-2">
+        {data.cycles?.length > 0 && (
+          <select
+            aria-label="Voting cycle"
+            value={cycle ?? String(initial.cycle?.index ?? "all")}
+            onChange={(e) => setCycle(e.target.value)}
+            className="h-8 rounded-lg border border-zinc-700 bg-zinc-900 px-2 text-xs text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+          >
+            {data.cycles.map((c: any, i: number) => (
+              <option key={c.index} value={String(c.index)}>{c.label}{i === 0 ? " (current)" : ""}</option>
+            ))}
+            <option value="all">All cycles (every vote)</option>
+          </select>
+        )}
         <button
           onClick={() => window.print()}
           className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all hover:bg-purple-500"
         >
           <Printer className="h-3.5 w-3.5" /> Print / Save as PDF
         </button>
+        </div>
       </div>
 
       {/* ================= PRINTABLE SHEET ================= */}
@@ -218,6 +241,9 @@ function EventFinalResultsPage() {
             </div>
             <p className="text-xl font-black uppercase tracking-[0.2em] text-purple-600 sm:text-2xl">Official Final Results</p>
             <h1 className="text-2xl font-black leading-tight text-zinc-900 sm:text-3xl">{event.title}</h1>
+            {data.cycles?.length > 0 && (
+              <p className="text-sm font-bold text-zinc-600">{data.cycle ? data.cycle.label : "All voting cycles"}</p>
+            )}
           </div>
         </header>
 
@@ -246,7 +272,7 @@ function EventFinalResultsPage() {
             <StatCard
               label="Contestants"
               value={stats.totalContestants.toLocaleString()}
-              sublabel={`Across ${stats.totalCategories} ${stats.totalCategories === 1 ? "category" : "categories"}`}
+              sublabel={withCategories ? `Across ${stats.totalCategories} ${stats.totalCategories === 1 ? "category" : "categories"}` : "In this event"}
               accent="bg-amber-500"
             />
           </div>
@@ -254,7 +280,7 @@ function EventFinalResultsPage() {
 
         {/* CATEGORY RESULTS SECTION */}
         <section>
-          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-zinc-500">Results by Category</h2>
+          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-zinc-500">{withCategories ? "Results by Category" : "Results"}</h2>
           <div className="space-y-5">
             {categories.map((category: CategoryResult) => (
               <CategorySection key={category.id} category={category} />

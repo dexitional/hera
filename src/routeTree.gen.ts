@@ -14,19 +14,20 @@ import { Route as TicketsRouteImport } from './routes/tickets'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as ElectionsRouteImport } from './routes/elections'
 import { Route as ContactRouteImport } from './routes/contact'
-import { Route as BlogRouteImport } from './routes/blog'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as NomineePortalRouteRouteImport } from './routes/nominee-portal/route'
 import { Route as AdminRouteRouteImport } from './routes/admin/route'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as NomineePortalIndexRouteImport } from './routes/nominee-portal/index'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
+import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as VoteElectionRouteImport } from './routes/vote/election'
 import { Route as VoteCastRouteImport } from './routes/vote/cast'
 import { Route as NomineePortalShareRouteImport } from './routes/nominee-portal/share'
 import { Route as NomineePortalProfileRouteImport } from './routes/nominee-portal/profile'
 import { Route as NomineePortalChatRouteImport } from './routes/nominee-portal/chat'
+import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as AuthSignupRouteImport } from './routes/auth.signup'
 import { Route as AuthSigninRouteImport } from './routes/auth.signin'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
@@ -42,6 +43,7 @@ import { Route as AdminOrganizationsIndexRouteImport } from './routes/admin/orga
 import { Route as AdminEventsIndexRouteImport } from './routes/admin/events.index'
 import { Route as AdminElectionsIndexRouteImport } from './routes/admin/elections.index'
 import { Route as AdminContestantsIndexRouteImport } from './routes/admin/contestants.index'
+import { Route as AdminContentIndexRouteImport } from './routes/admin/content.index'
 import { Route as AdminCategoriesIndexRouteImport } from './routes/admin/categories.index'
 import { Route as VoteRegisterElectionTagRouteImport } from './routes/vote/register.$electionTag'
 import { Route as VoteInstructionElectionTagRouteImport } from './routes/vote/instruction.$electionTag'
@@ -53,6 +55,7 @@ import { Route as AdminOrganizationsNewRouteImport } from './routes/admin/organi
 import { Route as AdminEventsNewRouteImport } from './routes/admin/events.new'
 import { Route as AdminElectionsNewRouteImport } from './routes/admin/elections.new'
 import { Route as AdminContestantsNewRouteImport } from './routes/admin/contestants.new'
+import { Route as AdminContentNewRouteImport } from './routes/admin/content.new'
 import { Route as AdminCategoriesNewRouteImport } from './routes/admin/categories.new'
 import { Route as EventsEventIdCategoriesIndexRouteImport } from './routes/events/$eventId/categories/index'
 import { Route as AdminEventsEventIdRevenueRouteImport } from './routes/admin/events.$eventId.revenue'
@@ -69,6 +72,7 @@ import { Route as AdminElectionsElectionIdInvoiceRouteImport } from './routes/ad
 import { Route as AdminElectionsElectionIdFeedRouteImport } from './routes/admin/elections.$electionId.feed'
 import { Route as AdminElectionsElectionIdEditRouteImport } from './routes/admin/elections.$electionId.edit'
 import { Route as AdminElectionsElectionIdAdminfeedRouteImport } from './routes/admin/elections.$electionId.adminfeed'
+import { Route as AdminContentPostIdEditRouteImport } from './routes/admin/content.$postId.edit'
 import { Route as EventsEventIdCategoriesCategoryIdIndexRouteImport } from './routes/events/$eventId/categories/$categoryId/index'
 import { Route as AdminEventsEventIdTransactionsIndexRouteImport } from './routes/admin/events.$eventId.transactions.index'
 import { Route as AdminEventsEventIdContestantsIndexRouteImport } from './routes/admin/events.$eventId.contestants.index'
@@ -115,11 +119,6 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BlogRoute = BlogRouteImport.update({
-  id: '/blog',
-  path: '/blog',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
@@ -148,6 +147,11 @@ const NomineePortalIndexRoute = NomineePortalIndexRouteImport.update({
 const EventsIndexRoute = EventsIndexRouteImport.update({
   id: '/events/',
   path: '/events/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BlogIndexRoute = BlogIndexRouteImport.update({
+  id: '/blog/',
+  path: '/blog/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -179,6 +183,11 @@ const NomineePortalChatRoute = NomineePortalChatRouteImport.update({
   id: '/chat',
   path: '/chat',
   getParentRoute: () => NomineePortalRouteRoute,
+} as any)
+const BlogSlugRoute = BlogSlugRouteImport.update({
+  id: '/blog/$slug',
+  path: '/blog/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/auth/signup',
@@ -255,6 +264,11 @@ const AdminContestantsIndexRoute = AdminContestantsIndexRouteImport.update({
   path: '/contestants/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminContentIndexRoute = AdminContentIndexRouteImport.update({
+  id: '/content/',
+  path: '/content/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminCategoriesIndexRoute = AdminCategoriesIndexRouteImport.update({
   id: '/categories/',
   path: '/categories/',
@@ -309,6 +323,11 @@ const AdminElectionsNewRoute = AdminElectionsNewRouteImport.update({
 const AdminContestantsNewRoute = AdminContestantsNewRouteImport.update({
   id: '/contestants/new',
   path: '/contestants/new',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminContentNewRoute = AdminContentNewRouteImport.update({
+  id: '/content/new',
+  path: '/content/new',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminCategoriesNewRoute = AdminCategoriesNewRouteImport.update({
@@ -403,6 +422,11 @@ const AdminElectionsElectionIdAdminfeedRoute =
     path: '/elections/$electionId/adminfeed',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const AdminContentPostIdEditRoute = AdminContentPostIdEditRouteImport.update({
+  id: '/content/$postId/edit',
+  path: '/content/$postId/edit',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const EventsEventIdCategoriesCategoryIdIndexRoute =
   EventsEventIdCategoriesCategoryIdIndexRouteImport.update({
     id: '/events/$eventId/categories/$categoryId/',
@@ -529,7 +553,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteRouteWithChildren
   '/nominee-portal': typeof NomineePortalRouteRouteWithChildren
   '/about': typeof AboutRoute
-  '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
   '/store': typeof StoreRoute
@@ -543,15 +566,18 @@ export interface FileRoutesByFullPath {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
   '/nominee-portal/': typeof NomineePortalIndexRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
+  '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
   '/admin/elections/new': typeof AdminElectionsNewRoute
   '/admin/events/new': typeof AdminEventsNewRoute
@@ -563,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
   '/admin/categories/': typeof AdminCategoriesIndexRoute
+  '/admin/content/': typeof AdminContentIndexRoute
   '/admin/contestants/': typeof AdminContestantsIndexRoute
   '/admin/elections/': typeof AdminElectionsIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
@@ -570,6 +597,7 @@ export interface FileRoutesByFullPath {
   '/admin/users/': typeof AdminUsersIndexRoute
   '/events/$eventId/': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId/': typeof NomineeNomineeIdIndexRoute
+  '/admin/content/$postId/edit': typeof AdminContentPostIdEditRoute
   '/admin/elections/$electionId/adminfeed': typeof AdminElectionsElectionIdAdminfeedRoute
   '/admin/elections/$electionId/edit': typeof AdminElectionsElectionIdEditRoute
   '/admin/elections/$electionId/feed': typeof AdminElectionsElectionIdFeedRouteWithChildren
@@ -609,7 +637,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
   '/store': typeof StoreRoute
@@ -623,15 +650,18 @@ export interface FileRoutesByTo {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin': typeof AdminIndexRoute
+  '/blog': typeof BlogIndexRoute
   '/events': typeof EventsIndexRoute
   '/nominee-portal': typeof NomineePortalIndexRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
+  '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
   '/admin/elections/new': typeof AdminElectionsNewRoute
   '/admin/events/new': typeof AdminEventsNewRoute
@@ -643,6 +673,7 @@ export interface FileRoutesByTo {
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
   '/admin/categories': typeof AdminCategoriesIndexRoute
+  '/admin/content': typeof AdminContentIndexRoute
   '/admin/contestants': typeof AdminContestantsIndexRoute
   '/admin/elections': typeof AdminElectionsIndexRoute
   '/admin/events': typeof AdminEventsIndexRoute
@@ -650,6 +681,7 @@ export interface FileRoutesByTo {
   '/admin/users': typeof AdminUsersIndexRoute
   '/events/$eventId': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId': typeof NomineeNomineeIdIndexRoute
+  '/admin/content/$postId/edit': typeof AdminContentPostIdEditRoute
   '/admin/elections/$electionId/adminfeed': typeof AdminElectionsElectionIdAdminfeedRoute
   '/admin/elections/$electionId/edit': typeof AdminElectionsElectionIdEditRoute
   '/admin/elections/$electionId/feed': typeof AdminElectionsElectionIdFeedRouteWithChildren
@@ -692,7 +724,6 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteRouteWithChildren
   '/nominee-portal': typeof NomineePortalRouteRouteWithChildren
   '/about': typeof AboutRoute
-  '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
   '/store': typeof StoreRoute
@@ -706,15 +737,18 @@ export interface FileRoutesById {
   '/auth/reset-password': typeof AuthResetPasswordRoute
   '/auth/signin': typeof AuthSigninRoute
   '/auth/signup': typeof AuthSignupRoute
+  '/blog/$slug': typeof BlogSlugRoute
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin/': typeof AdminIndexRoute
+  '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
   '/nominee-portal/': typeof NomineePortalIndexRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
+  '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
   '/admin/elections/new': typeof AdminElectionsNewRoute
   '/admin/events/new': typeof AdminEventsNewRoute
@@ -726,6 +760,7 @@ export interface FileRoutesById {
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
   '/admin/categories/': typeof AdminCategoriesIndexRoute
+  '/admin/content/': typeof AdminContentIndexRoute
   '/admin/contestants/': typeof AdminContestantsIndexRoute
   '/admin/elections/': typeof AdminElectionsIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
@@ -733,6 +768,7 @@ export interface FileRoutesById {
   '/admin/users/': typeof AdminUsersIndexRoute
   '/events/$eventId/': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId/': typeof NomineeNomineeIdIndexRoute
+  '/admin/content/$postId/edit': typeof AdminContentPostIdEditRoute
   '/admin/elections/$electionId/adminfeed': typeof AdminElectionsElectionIdAdminfeedRoute
   '/admin/elections/$electionId/edit': typeof AdminElectionsElectionIdEditRoute
   '/admin/elections/$electionId/feed': typeof AdminElectionsElectionIdFeedRouteWithChildren
@@ -776,7 +812,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/nominee-portal'
     | '/about'
-    | '/blog'
     | '/contact'
     | '/elections'
     | '/store'
@@ -790,15 +825,18 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/signin'
     | '/auth/signup'
+    | '/blog/$slug'
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
     | '/vote/cast'
     | '/vote/election'
     | '/admin/'
+    | '/blog/'
     | '/events/'
     | '/nominee-portal/'
     | '/admin/categories/new'
+    | '/admin/content/new'
     | '/admin/contestants/new'
     | '/admin/elections/new'
     | '/admin/events/new'
@@ -810,6 +848,7 @@ export interface FileRouteTypes {
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
     | '/admin/categories/'
+    | '/admin/content/'
     | '/admin/contestants/'
     | '/admin/elections/'
     | '/admin/events/'
@@ -817,6 +856,7 @@ export interface FileRouteTypes {
     | '/admin/users/'
     | '/events/$eventId/'
     | '/nominee/$nomineeId/'
+    | '/admin/content/$postId/edit'
     | '/admin/elections/$electionId/adminfeed'
     | '/admin/elections/$electionId/edit'
     | '/admin/elections/$electionId/feed'
@@ -856,7 +896,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/about'
-    | '/blog'
     | '/contact'
     | '/elections'
     | '/store'
@@ -870,15 +909,18 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/signin'
     | '/auth/signup'
+    | '/blog/$slug'
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
     | '/vote/cast'
     | '/vote/election'
     | '/admin'
+    | '/blog'
     | '/events'
     | '/nominee-portal'
     | '/admin/categories/new'
+    | '/admin/content/new'
     | '/admin/contestants/new'
     | '/admin/elections/new'
     | '/admin/events/new'
@@ -890,6 +932,7 @@ export interface FileRouteTypes {
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
     | '/admin/categories'
+    | '/admin/content'
     | '/admin/contestants'
     | '/admin/elections'
     | '/admin/events'
@@ -897,6 +940,7 @@ export interface FileRouteTypes {
     | '/admin/users'
     | '/events/$eventId'
     | '/nominee/$nomineeId'
+    | '/admin/content/$postId/edit'
     | '/admin/elections/$electionId/adminfeed'
     | '/admin/elections/$electionId/edit'
     | '/admin/elections/$electionId/feed'
@@ -938,7 +982,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/nominee-portal'
     | '/about'
-    | '/blog'
     | '/contact'
     | '/elections'
     | '/store'
@@ -952,15 +995,18 @@ export interface FileRouteTypes {
     | '/auth/reset-password'
     | '/auth/signin'
     | '/auth/signup'
+    | '/blog/$slug'
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
     | '/vote/cast'
     | '/vote/election'
     | '/admin/'
+    | '/blog/'
     | '/events/'
     | '/nominee-portal/'
     | '/admin/categories/new'
+    | '/admin/content/new'
     | '/admin/contestants/new'
     | '/admin/elections/new'
     | '/admin/events/new'
@@ -972,6 +1018,7 @@ export interface FileRouteTypes {
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
     | '/admin/categories/'
+    | '/admin/content/'
     | '/admin/contestants/'
     | '/admin/elections/'
     | '/admin/events/'
@@ -979,6 +1026,7 @@ export interface FileRouteTypes {
     | '/admin/users/'
     | '/events/$eventId/'
     | '/nominee/$nomineeId/'
+    | '/admin/content/$postId/edit'
     | '/admin/elections/$electionId/adminfeed'
     | '/admin/elections/$electionId/edit'
     | '/admin/elections/$electionId/feed'
@@ -1021,7 +1069,6 @@ export interface RootRouteChildren {
   AdminRouteRoute: typeof AdminRouteRouteWithChildren
   NomineePortalRouteRoute: typeof NomineePortalRouteRouteWithChildren
   AboutRoute: typeof AboutRoute
-  BlogRoute: typeof BlogRoute
   ContactRoute: typeof ContactRoute
   ElectionsRoute: typeof ElectionsRoute
   StoreRoute: typeof StoreRoute
@@ -1032,8 +1079,10 @@ export interface RootRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSigninRoute: typeof AuthSigninRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  BlogSlugRoute: typeof BlogSlugRoute
   VoteCastRoute: typeof VoteCastRoute
   VoteElectionRoute: typeof VoteElectionRoute
+  BlogIndexRoute: typeof BlogIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiWebhooksArkeselUssdRoute: typeof ApiWebhooksArkeselUssdRoute
@@ -1083,13 +1132,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/blog': {
-      id: '/blog'
-      path: '/blog'
-      fullPath: '/blog'
-      preLoaderRoute: typeof BlogRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/about': {
       id: '/about'
       path: '/about'
@@ -1130,6 +1172,13 @@ declare module '@tanstack/react-router' {
       path: '/events'
       fullPath: '/events/'
       preLoaderRoute: typeof EventsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/blog/': {
+      id: '/blog/'
+      path: '/blog'
+      fullPath: '/blog/'
+      preLoaderRoute: typeof BlogIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -1173,6 +1222,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/nominee-portal/chat'
       preLoaderRoute: typeof NomineePortalChatRouteImport
       parentRoute: typeof NomineePortalRouteRoute
+    }
+    '/blog/$slug': {
+      id: '/blog/$slug'
+      path: '/blog/$slug'
+      fullPath: '/blog/$slug'
+      preLoaderRoute: typeof BlogSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/auth/signup': {
       id: '/auth/signup'
@@ -1279,6 +1335,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminContestantsIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/content/': {
+      id: '/admin/content/'
+      path: '/content'
+      fullPath: '/admin/content/'
+      preLoaderRoute: typeof AdminContentIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/categories/': {
       id: '/admin/categories/'
       path: '/categories'
@@ -1354,6 +1417,13 @@ declare module '@tanstack/react-router' {
       path: '/contestants/new'
       fullPath: '/admin/contestants/new'
       preLoaderRoute: typeof AdminContestantsNewRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/content/new': {
+      id: '/admin/content/new'
+      path: '/content/new'
+      fullPath: '/admin/content/new'
+      preLoaderRoute: typeof AdminContentNewRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/categories/new': {
@@ -1466,6 +1536,13 @@ declare module '@tanstack/react-router' {
       path: '/elections/$electionId/adminfeed'
       fullPath: '/admin/elections/$electionId/adminfeed'
       preLoaderRoute: typeof AdminElectionsElectionIdAdminfeedRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/content/$postId/edit': {
+      id: '/admin/content/$postId/edit'
+      path: '/content/$postId/edit'
+      fullPath: '/admin/content/$postId/edit'
+      preLoaderRoute: typeof AdminContentPostIdEditRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/events/$eventId/categories/$categoryId/': {
@@ -1631,17 +1708,20 @@ interface AdminRouteRouteChildren {
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminCategoriesNewRoute: typeof AdminCategoriesNewRoute
+  AdminContentNewRoute: typeof AdminContentNewRoute
   AdminContestantsNewRoute: typeof AdminContestantsNewRoute
   AdminElectionsNewRoute: typeof AdminElectionsNewRoute
   AdminEventsNewRoute: typeof AdminEventsNewRoute
   AdminOrganizationsNewRoute: typeof AdminOrganizationsNewRoute
   AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   AdminCategoriesIndexRoute: typeof AdminCategoriesIndexRoute
+  AdminContentIndexRoute: typeof AdminContentIndexRoute
   AdminContestantsIndexRoute: typeof AdminContestantsIndexRoute
   AdminElectionsIndexRoute: typeof AdminElectionsIndexRoute
   AdminEventsIndexRoute: typeof AdminEventsIndexRoute
   AdminOrganizationsIndexRoute: typeof AdminOrganizationsIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+  AdminContentPostIdEditRoute: typeof AdminContentPostIdEditRoute
   AdminElectionsElectionIdAdminfeedRoute: typeof AdminElectionsElectionIdAdminfeedRoute
   AdminElectionsElectionIdEditRoute: typeof AdminElectionsElectionIdEditRoute
   AdminElectionsElectionIdFeedRoute: typeof AdminElectionsElectionIdFeedRouteWithChildren
@@ -1682,17 +1762,20 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminCategoriesNewRoute: AdminCategoriesNewRoute,
+  AdminContentNewRoute: AdminContentNewRoute,
   AdminContestantsNewRoute: AdminContestantsNewRoute,
   AdminElectionsNewRoute: AdminElectionsNewRoute,
   AdminEventsNewRoute: AdminEventsNewRoute,
   AdminOrganizationsNewRoute: AdminOrganizationsNewRoute,
   AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   AdminCategoriesIndexRoute: AdminCategoriesIndexRoute,
+  AdminContentIndexRoute: AdminContentIndexRoute,
   AdminContestantsIndexRoute: AdminContestantsIndexRoute,
   AdminElectionsIndexRoute: AdminElectionsIndexRoute,
   AdminEventsIndexRoute: AdminEventsIndexRoute,
   AdminOrganizationsIndexRoute: AdminOrganizationsIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
+  AdminContentPostIdEditRoute: AdminContentPostIdEditRoute,
   AdminElectionsElectionIdAdminfeedRoute:
     AdminElectionsElectionIdAdminfeedRoute,
   AdminElectionsElectionIdEditRoute: AdminElectionsElectionIdEditRoute,
@@ -1771,7 +1854,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRouteRoute: AdminRouteRouteWithChildren,
   NomineePortalRouteRoute: NomineePortalRouteRouteWithChildren,
   AboutRoute: AboutRoute,
-  BlogRoute: BlogRoute,
   ContactRoute: ContactRoute,
   ElectionsRoute: ElectionsRoute,
   StoreRoute: StoreRoute,
@@ -1782,8 +1864,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSigninRoute: AuthSigninRoute,
   AuthSignupRoute: AuthSignupRoute,
+  BlogSlugRoute: BlogSlugRoute,
   VoteCastRoute: VoteCastRoute,
   VoteElectionRoute: VoteElectionRoute,
+  BlogIndexRoute: BlogIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiWebhooksArkeselUssdRoute: ApiWebhooksArkeselUssdRoute,

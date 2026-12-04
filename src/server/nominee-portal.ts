@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { currentCycleFor, cycleLabel } from '#/lib/event-types';
 import { getRequest } from '@tanstack/react-start/server';
 import { count, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
@@ -50,6 +51,7 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
         name: contestants.name,
         phone: contestants.phone,
         categoryName: categories.name,
+        categoryIsDefault: categories.isDefault,
         eventTitle: events.title,
         access: { codeEnc: nomineeAccess.codeEnc, activatedAt: nomineeAccess.activatedAt },
       })
@@ -89,7 +91,7 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
       const { sendSms } = await import('./sms');
       await sendSms(
         toSmsRecipient(row.phone!),
-        `Heravote: Hi ${row.name}, you're a nominee for ${row.categoryName} in ${row.eventTitle}. ` +
+        `Heravote: Hi ${row.name}, you're a nominee ${row.categoryIsDefault ? 'in' : `for ${row.categoryName} in`} ${row.eventTitle}. ` +
           `Sign in and follow your votes at ${link} . Your access code: ${code}. Keep it private: it is your password.`,
       );
       smsSent = true;
@@ -225,19 +227,29 @@ export const updateNomineeProfileFn = createServerFn({ method: 'POST' })
 export const getNomineeDashboardFn = createServerFn({ method: 'GET' }).handler(async () => {
   const n = await requireNominee();
   const [event] = await db
-    .select({ view: events.nomineeResultsView, startAt: events.startAt })
+    .select({
+      view: events.nomineeResultsView,
+      startAt: events.startAt,
+      endAt: events.endAt,
+      createdAt: events.createdAt,
+      eventType: events.eventType,
+      votingCycle: events.votingCycle,
+    })
     .from(events)
     .where(eq(events.id, n.event.id));
   const view = asResultsView(event?.view);
-  if (view === 'hidden') return { view, own: null, rank: null, standings: null };
+  if (view === 'hidden') return { view, own: null, rank: null, standings: null, cycle: null };
 
+  // Reality shows with cycles: rank and standings restart every cycle.
+  const cycle = event ? currentCycleFor(event) : null;
   const [own, standings] = await Promise.all([
-    loadOwnVotes(n.contestant.id, event?.startAt ?? null),
-    loadCategoryStandings(n.contestant.categoryId),
+    loadOwnVotes(n.contestant.id, event?.startAt ?? null, new Date(), cycle),
+    loadCategoryStandings(n.contestant.categoryId, cycle),
   ]);
   const me = standings.find((r) => r.id === n.contestant.id);
   return {
     view,
+    cycle: cycle ? { label: cycleLabel(event!.votingCycle as any, cycle), endsAt: cycle.end.toISOString() } : null,
     own,
     rank: { position: me?.rank ?? standings.length, of: standings.length },
     standings:
