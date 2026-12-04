@@ -45,6 +45,7 @@ import { Route as AdminElectionsIndexRouteImport } from './routes/admin/election
 import { Route as AdminContestantsIndexRouteImport } from './routes/admin/contestants.index'
 import { Route as AdminContentIndexRouteImport } from './routes/admin/content.index'
 import { Route as AdminCategoriesIndexRouteImport } from './routes/admin/categories.index'
+import { Route as AdminActivityIndexRouteImport } from './routes/admin/activity.index'
 import { Route as VoteRegisterElectionTagRouteImport } from './routes/vote/register.$electionTag'
 import { Route as VoteInstructionElectionTagRouteImport } from './routes/vote/instruction.$electionTag'
 import { Route as ApiWebhooksPaystackRouteImport } from './routes/api/webhooks.paystack'
@@ -57,6 +58,7 @@ import { Route as AdminElectionsNewRouteImport } from './routes/admin/elections.
 import { Route as AdminContestantsNewRouteImport } from './routes/admin/contestants.new'
 import { Route as AdminContentNewRouteImport } from './routes/admin/content.new'
 import { Route as AdminCategoriesNewRouteImport } from './routes/admin/categories.new'
+import { Route as AdminActivityPrintRouteImport } from './routes/admin/activity.print'
 import { Route as EventsEventIdCategoriesIndexRouteImport } from './routes/events/$eventId/categories/index'
 import { Route as AdminEventsEventIdRevenueRouteImport } from './routes/admin/events.$eventId.revenue'
 import { Route as AdminEventsEventIdResultsRouteImport } from './routes/admin/events.$eventId.results'
@@ -274,6 +276,11 @@ const AdminCategoriesIndexRoute = AdminCategoriesIndexRouteImport.update({
   path: '/categories/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminActivityIndexRoute = AdminActivityIndexRouteImport.update({
+  id: '/activity/',
+  path: '/activity/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const VoteRegisterElectionTagRoute = VoteRegisterElectionTagRouteImport.update({
   id: '/vote/register/$electionTag',
   path: '/vote/register/$electionTag',
@@ -333,6 +340,11 @@ const AdminContentNewRoute = AdminContentNewRouteImport.update({
 const AdminCategoriesNewRoute = AdminCategoriesNewRouteImport.update({
   id: '/categories/new',
   path: '/categories/new',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminActivityPrintRoute = AdminActivityPrintRouteImport.update({
+  id: '/activity/print',
+  path: '/activity/print',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const EventsEventIdCategoriesIndexRoute =
@@ -576,6 +588,7 @@ export interface FileRoutesByFullPath {
   '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
   '/nominee-portal/': typeof NomineePortalIndexRoute
+  '/admin/activity/print': typeof AdminActivityPrintRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
   '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
@@ -588,6 +601,7 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
+  '/admin/activity/': typeof AdminActivityIndexRoute
   '/admin/categories/': typeof AdminCategoriesIndexRoute
   '/admin/content/': typeof AdminContentIndexRoute
   '/admin/contestants/': typeof AdminContestantsIndexRoute
@@ -660,6 +674,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogIndexRoute
   '/events': typeof EventsIndexRoute
   '/nominee-portal': typeof NomineePortalIndexRoute
+  '/admin/activity/print': typeof AdminActivityPrintRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
   '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
@@ -672,6 +687,7 @@ export interface FileRoutesByTo {
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
+  '/admin/activity': typeof AdminActivityIndexRoute
   '/admin/categories': typeof AdminCategoriesIndexRoute
   '/admin/content': typeof AdminContentIndexRoute
   '/admin/contestants': typeof AdminContestantsIndexRoute
@@ -747,6 +763,7 @@ export interface FileRoutesById {
   '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
   '/nominee-portal/': typeof NomineePortalIndexRoute
+  '/admin/activity/print': typeof AdminActivityPrintRoute
   '/admin/categories/new': typeof AdminCategoriesNewRoute
   '/admin/content/new': typeof AdminContentNewRoute
   '/admin/contestants/new': typeof AdminContestantsNewRoute
@@ -759,6 +776,7 @@ export interface FileRoutesById {
   '/api/webhooks/paystack': typeof ApiWebhooksPaystackRoute
   '/vote/instruction/$electionTag': typeof VoteInstructionElectionTagRoute
   '/vote/register/$electionTag': typeof VoteRegisterElectionTagRoute
+  '/admin/activity/': typeof AdminActivityIndexRoute
   '/admin/categories/': typeof AdminCategoriesIndexRoute
   '/admin/content/': typeof AdminContentIndexRoute
   '/admin/contestants/': typeof AdminContestantsIndexRoute
@@ -835,6 +853,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/events/'
     | '/nominee-portal/'
+    | '/admin/activity/print'
     | '/admin/categories/new'
     | '/admin/content/new'
     | '/admin/contestants/new'
@@ -847,6 +866,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/paystack'
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
+    | '/admin/activity/'
     | '/admin/categories/'
     | '/admin/content/'
     | '/admin/contestants/'
@@ -919,6 +939,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/events'
     | '/nominee-portal'
+    | '/admin/activity/print'
     | '/admin/categories/new'
     | '/admin/content/new'
     | '/admin/contestants/new'
@@ -931,6 +952,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/paystack'
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
+    | '/admin/activity'
     | '/admin/categories'
     | '/admin/content'
     | '/admin/contestants'
@@ -1005,6 +1027,7 @@ export interface FileRouteTypes {
     | '/blog/'
     | '/events/'
     | '/nominee-portal/'
+    | '/admin/activity/print'
     | '/admin/categories/new'
     | '/admin/content/new'
     | '/admin/contestants/new'
@@ -1017,6 +1040,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/paystack'
     | '/vote/instruction/$electionTag'
     | '/vote/register/$electionTag'
+    | '/admin/activity/'
     | '/admin/categories/'
     | '/admin/content/'
     | '/admin/contestants/'
@@ -1349,6 +1373,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCategoriesIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/activity/': {
+      id: '/admin/activity/'
+      path: '/activity'
+      fullPath: '/admin/activity/'
+      preLoaderRoute: typeof AdminActivityIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/vote/register/$electionTag': {
       id: '/vote/register/$electionTag'
       path: '/vote/register/$electionTag'
@@ -1431,6 +1462,13 @@ declare module '@tanstack/react-router' {
       path: '/categories/new'
       fullPath: '/admin/categories/new'
       preLoaderRoute: typeof AdminCategoriesNewRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/activity/print': {
+      id: '/admin/activity/print'
+      path: '/activity/print'
+      fullPath: '/admin/activity/print'
+      preLoaderRoute: typeof AdminActivityPrintRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/events/$eventId/categories/': {
@@ -1707,6 +1745,7 @@ interface AdminRouteRouteChildren {
   AdminRevenueRoute: typeof AdminRevenueRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminActivityPrintRoute: typeof AdminActivityPrintRoute
   AdminCategoriesNewRoute: typeof AdminCategoriesNewRoute
   AdminContentNewRoute: typeof AdminContentNewRoute
   AdminContestantsNewRoute: typeof AdminContestantsNewRoute
@@ -1714,6 +1753,7 @@ interface AdminRouteRouteChildren {
   AdminEventsNewRoute: typeof AdminEventsNewRoute
   AdminOrganizationsNewRoute: typeof AdminOrganizationsNewRoute
   AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
+  AdminActivityIndexRoute: typeof AdminActivityIndexRoute
   AdminCategoriesIndexRoute: typeof AdminCategoriesIndexRoute
   AdminContentIndexRoute: typeof AdminContentIndexRoute
   AdminContestantsIndexRoute: typeof AdminContestantsIndexRoute
@@ -1761,6 +1801,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminRevenueRoute: AdminRevenueRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminActivityPrintRoute: AdminActivityPrintRoute,
   AdminCategoriesNewRoute: AdminCategoriesNewRoute,
   AdminContentNewRoute: AdminContentNewRoute,
   AdminContestantsNewRoute: AdminContestantsNewRoute,
@@ -1768,6 +1809,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminEventsNewRoute: AdminEventsNewRoute,
   AdminOrganizationsNewRoute: AdminOrganizationsNewRoute,
   AdminUsersUserIdRoute: AdminUsersUserIdRoute,
+  AdminActivityIndexRoute: AdminActivityIndexRoute,
   AdminCategoriesIndexRoute: AdminCategoriesIndexRoute,
   AdminContentIndexRoute: AdminContentIndexRoute,
   AdminContestantsIndexRoute: AdminContestantsIndexRoute,

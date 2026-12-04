@@ -2,11 +2,13 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowLeft, ShieldCheck, Ban, ToggleLeft, ToggleRight,
-  Save, Calendar, Mail, User as UserIcon, ArrowUpRight, Plus, KeyRound, Eye, EyeOff, Send, Wand2
+  Save, Calendar, Mail, User as UserIcon, ArrowUpRight, Plus, KeyRound, Eye, EyeOff, Send, Wand2, History
 } from "lucide-react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { getUserByIdFn, getUserElectionsFn, getUserEventsFn, sendPasswordResetLinkFn, setUserPasswordFn, updateElectionAdminSettingsFn } from "#/server/tenant-admin-users";
 import { FormSkeleton } from "#/components/ui/skeleton";
+import { getUserAccountInsightsFn } from "#/server/activity-admin";
+import { ActivityLog } from "#/components/admin/ActivityLog";
 import moment from "moment";
 
 const userQueryOptions = (userId: string) => ({
@@ -17,6 +19,11 @@ const userQueryOptions = (userId: string) => ({
 const userElectionsQueryOptions = (userId: string) => ({
   queryKey: ['super-admin-user-elections', userId],
   queryFn: () => getUserElectionsFn({ data: userId } as any),
+});
+
+const userInsightsQueryOptions = (userId: string) => ({
+  queryKey: ['super-admin-user-insights', userId],
+  queryFn: () => getUserAccountInsightsFn({ data: userId } as any),
 });
 
 const userEventsQueryOptions = (userId: string) => ({
@@ -37,6 +44,7 @@ export const Route = createFileRoute("/admin/users/$userId")({
       context.queryClient.ensureQueryData(userQueryOptions(userId)),
       context.queryClient.ensureQueryData(userElectionsQueryOptions(userId)),
       context.queryClient.ensureQueryData(userEventsQueryOptions(userId)),
+      context.queryClient.ensureQueryData(userInsightsQueryOptions(userId)),
     ]);
   },
   pendingComponent: () => <FormSkeleton />,
@@ -184,6 +192,47 @@ function EventRow({ event }: { event: any }) {
         </Link>
       </td>
     </tr>
+  );
+}
+
+/** When the account was created and how it has been used. Times shown in the viewer's timezone. */
+function AccountTimeline({ userId }: { userId: string }) {
+  const { data: info }: any = useSuspenseQuery(userInsightsQueryOptions(userId));
+  const when = (d: any) => (d ? moment(d) : null);
+  const stat = (label: string, d: any, empty: string) => {
+    const m = when(d);
+    return (
+      <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3">
+        <dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</dt>
+        <dd className="mt-1 text-sm font-semibold text-white" title={m ? m.format("dddd, D MMMM YYYY, HH:mm:ss") : undefined}>
+          {m ? m.format("D MMM YYYY, HH:mm") : <span className="font-normal text-zinc-500">{empty}</span>}
+        </dd>
+        {m && <dd className="text-[11px] text-zinc-500">{m.fromNow()}</dd>}
+      </div>
+    );
+  };
+  const count = (label: string, n: number, warn = false) => (
+    <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3">
+      <dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</dt>
+      <dd className={`mt-1 text-sm font-semibold ${warn && n > 0 ? "text-rose-400" : "text-white"}`}>{n.toLocaleString()}</dd>
+    </div>
+  );
+  return (
+    <div className="bg-[#0a192a]/50 border border-zinc-800 rounded-xl p-5 space-y-3">
+      <h2 className="text-sm font-bold text-white flex items-center gap-2">
+        <Calendar className="w-4 h-4 text-purple-400" /> Account timeline
+      </h2>
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {stat("Account created", info.createdAt, "Unknown")}
+        {stat("Last sign-in", info.lastSignInAt, "Not since logging began")}
+        {stat("Last activity", info.lastActivityAt, "None recorded")}
+        {count("Signed-in devices", info.activeSessions)}
+        {count("Sign-ins (30 days)", info.signIns30d)}
+        {count("Actions (30 days)", info.actions30d)}
+        {count("Failed sign-ins (30 days)", info.failedSignIns30d, true)}
+        {stat("Profile last changed", info.updatedAt, "Never")}
+      </dl>
+    </div>
   );
 }
 
@@ -335,6 +384,8 @@ function UserWorkspacePage() {
         </div>
       </div>
 
+      <AccountTimeline userId={user.id} />
+
       {/* Own password is changed from Account Settings, not here. */}
       {currentUser?.id !== user.id && <PasswordPanel userId={user.id} email={user.email} />}
 
@@ -426,6 +477,15 @@ function UserWorkspacePage() {
             </table>
           </div>
         </div>
+      </div>
+
+      {/* ================= ACTIVITY ================= */}
+      <div className="space-y-4">
+        <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+          <History className="w-3.5 h-3.5" /> Activity
+          <span className="font-normal normal-case tracking-normal text-zinc-600">· what this user did, and changes made to their account</span>
+        </h2>
+        <ActivityLog userId={user.id} />
       </div>
     </div>
   );

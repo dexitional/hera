@@ -204,6 +204,13 @@
       "when": 1796350132437,
       "tag": "0028_event_types",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796378113631,
+      "tag": "0029_activity_logs",
+      "breakpoints": true
     }
   ]
 }

@@ -8,21 +8,9 @@ import {
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteEventTransactionFn, exportEventTransactionsFn, getEventTransactionsFn } from "#/server/tenant-events";
 import { TableSkeleton } from "#/components/ui/skeleton";
+import { downloadXlsx } from "#/lib/download";
 
 const TRANSACTIONS_PAGE_SIZE = 15;
-
-/** Saves a base64-encoded .xlsx returned by the server as a download. */
-function downloadXlsx(base64: string, filename: string) {
-  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
 
 const transactionsQueryOptions = (params: {
   eventId: any;

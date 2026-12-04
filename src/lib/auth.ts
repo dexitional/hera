@@ -9,6 +9,8 @@ import { user as userTable } from "../db/schema";
 import { passwordResetEmailHtml, sendEmail, verificationEmailHtml } from "../server/email";
 import { trustedOrigins } from "./trusted-origins";
 import { googleEmailVerified } from "../server/google-verification";
+import { createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { authActivity } from "../server/auth-activity";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -133,8 +135,52 @@ export const auth = betterAuth({
       ... process.env.NODE_ENV == 'production' && ({ domain: ".heravote.com" }),
     },
   },
+  // Activity log: sign-ins, sign-outs, password and profile changes, and what
+  // super admins do to accounts. See src/server/auth-activity.ts.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      // The session is gone once sign-out has run, so note who it was first.
+      if (ctx.path === "/sign-out" && ctx.request) {
+        const current = await getSessionFromCtx(ctx).catch(() => null);
+        if (current) await authActivity.signedOut(current, ctx.request.headers);
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      // Only real HTTP calls: auth.api calls made inside a server function
+      // are logged by that function (see authMiddleware).
+      if (!ctx.request || !authActivity.logsPath(ctx.path)) return;
+      const returned = ctx.context.returned;
+      const failed = isAPIError(returned) || returned instanceof Error;
+      const current = ctx.context.session ?? (failed ? null : await getSessionFromCtx(ctx).catch(() => null));
+      await authActivity.afterEndpoint({ path: ctx.path, body: ctx.body, failed, session: current, headers: ctx.request.headers });
+    }),
+  },
   databaseHooks: {
+    session: {
+      create: {
+        after: async (session: any, ctx: any) => {
+          await authActivity.sessionCreated(session, ctx?.path);
+        },
+      },
+    },
+    account: {
+      update: {
+        after: async (acc: any, ctx: any) => {
+          if (ctx?.path === "/reset-password") await authActivity.passwordReset(acc.userId, ctx?.request?.headers);
+        },
+      },
+    },
     user: {
+      create: {
+        after: async (created: any, ctx: any) => {
+          await authActivity.userCreated(created, ctx?.path, ctx?.context?.session, ctx?.request?.headers);
+        },
+      },
+      delete: {
+        after: async (deleted: any, ctx: any) => {
+          await authActivity.userDeleted(deleted, ctx?.context?.session, ctx?.request?.headers);
+        },
+      },
       update: {
         // Clicking an emailed verification link proves ownership again, so it
         // lifts a super admin's "unverified" mark (see mapProfileToUser above).
@@ -144,6 +190,7 @@ export const auth = betterAuth({
               .update(userTable)
               .set({ emailVerificationRevoked: false })
               .where(eq(userTable.id, updated.id));
+            await authActivity.emailVerified(updated, ctx?.request?.headers);
           }
         },
       },
