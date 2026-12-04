@@ -8,7 +8,7 @@ import { convertToFormData } from "#/lib/utils";
 import { NomineeMediaFields } from "#/components/media/NomineeMediaFields";
 import { toUserMessage } from "#/lib/errors";
 
-export default function ContestantAdminForm({ data: { data, categories, eventId, withCategories = true } }: any) {
+export default function ContestantAdminForm({ data: { data, categories, eventId, withCategories = true, hideTagline = false } }: any) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -20,7 +20,8 @@ export default function ContestantAdminForm({ data: { data, categories, eventId,
     name: data?.name,
     imageUrl: data?.imageUrl,
     order: data?.order,
-    tagline: data?.tagline,
+    // Beauty pageants hide the field; a new nominee is saved with an empty tagline.
+    tagline: data?.tagline ?? (hideTagline ? '' : undefined),
     phone: data?.phone,
     introVideoUrl: data?.introVideoUrl ?? undefined,
     code: data?.code,
@@ -228,8 +229,8 @@ export default function ContestantAdminForm({ data: { data, categories, eventId,
                         </div>
                       </div>
 
-                      {/* Contestant Tagline Input */}
-                      <div className="px-6 py-5">
+                      {/* Contestant Tagline Input (not used by beauty pageants) */}
+                      <div className={`px-6 py-5 ${hideTagline ? "hidden" : ""}`}>
                         <div className="relative text-sm flex flex-col gap-2 md:grid md:grid-cols-12 items-start">
                           <div className="col-span-4 flex flex-col pt-1.5">
                             <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
@@ -242,7 +243,7 @@ export default function ContestantAdminForm({ data: { data, categories, eventId,
                                 type="text"
                                 name="tagline"
                                 placeholder="e.g. unbreakable, Jane"
-                                required
+                                required={!hideTagline}
                                 disabled={isSubmitting}
                                 value={formData?.tagline ?? ''}
                                 onChange={handleInputChange}
