@@ -40,7 +40,7 @@ const MONEY_FORMAT = '"GH₵"#,##0.00';
 const COUNT_FORMAT = '#,##0';
 const DATE_FORMAT = 'yyyy-mm-dd hh:mm:ss';
 
-type Cell = { v: string | number; t: 's' | 'n'; z?: string; s?: object };
+export type Cell = { v: string | number; t: 's' | 'n'; z?: string; s?: object };
 
 /** Excel serial day number for a Date (UTC, which is Ghana time). */
 export function excelDate(d: Date): number {
@@ -50,7 +50,7 @@ export function excelDate(d: Date): number {
 const text = (v: string | null | undefined, s: object = TEXT_STYLE): Cell => ({ v: v ?? '', t: 's', s });
 const num = (v: number, z: string, s: object = TEXT_STYLE): Cell => ({ v, t: 'n', z, s });
 
-function sheetFrom(rows: (Cell | null)[][], widths: number[]): XLSX.WorkSheet {
+export function sheetFrom(rows: (Cell | null)[][], widths: number[]): XLSX.WorkSheet {
   const ws: XLSX.WorkSheet = {};
   let maxCol = 0;
   rows.forEach((row, r) => {

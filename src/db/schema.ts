@@ -238,6 +238,32 @@ export const platformSettings = pgTable('platform_settings', {
   updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
 });
 
+// Audit trail of what platform accounts do: sign-ins, account changes and
+// every admin change (written by authMiddleware and the better-auth hooks, see
+// src/server/activity-log.ts). `userId` is who did it (null when nobody was
+// signed in, e.g. a failed sign-in); `target*` is what it was done to. Names
+// are copied in so a row still reads correctly after the thing is deleted.
+export const activityLogs = pgTable('activity_logs', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  actorName: text('actor_name'),
+  actorEmail: text('actor_email'),
+  action: text('action').notNull(),     // e.g. auth.sign_in, event.update
+  category: text('category').notNull(), // see ACTIVITY_CATEGORIES in src/lib/activity.ts
+  summary: text('summary').notNull(),   // human sentence, e.g. 'Updated event "Miss Ghana"'
+  targetType: text('target_type'),
+  targetId: text('target_id'),
+  targetLabel: text('target_label'),
+  meta: jsonb('meta'),
+  ipAddress: text('ip_address'),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  userCreatedIdx: index('activity_logs_user_created_idx').on(t.userId, t.createdAt),
+  targetIdx: index('activity_logs_target_idx').on(t.targetType, t.targetId, t.createdAt),
+  createdIdx: index('activity_logs_created_idx').on(t.createdAt),
+}));
+
 // Public blog posts at /blog, written by super admins (Content in the admin).
 // `content` is Markdown, rendered with HTML escaped (src/lib/markdown.ts).
 export const blogPosts = pgTable('blog_posts', {

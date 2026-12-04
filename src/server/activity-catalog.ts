@@ -1,0 +1,223 @@
+import type { ActivityCategory } from '#/lib/activity'
+
+// Which admin server functions are written to the activity log, and how each
+// call reads as a sentence. Pure (no database), so it can be unit tested; the
+// recorder in activity-log.ts looks up names and writes the rows.
+//
+// Only fields picked here are logged. Never add passwords, tokens, codes or
+// uploaded files to a summary or `meta`.
+
+export type TargetType =
+  | 'event' | 'category' | 'nominee' | 'transaction' | 'withdrawal'
+  | 'election' | 'position' | 'candidate' | 'voter'
+  | 'user' | 'post' | 'platform'
+
+type Ctx = {
+  data: any
+  result: any
+  /** ` "Name"` (leading space) when the target's name is known, else ''. */
+  t: string
+}
+
+export type ServerFnActivity = {
+  action: string
+  category: ActivityCategory
+  target?: TargetType
+  /** The target's id from the call's input (default: the id the input carries). */
+  id?: (data: any) => unknown
+  /** New rows: the target's id is in the function's result. */
+  created?: boolean
+  text: (c: Ctx) => string
+  meta?: (data: any, result: any) => Record<string, unknown> | undefined
+}
+
+/** Reads a field from FormData or a plain object. */
+export function field(data: any, key: string): unknown {
+  if (data == null) return undefined
+  if (typeof FormData !== 'undefined' && data instanceof FormData) {
+    const v = data.get(key)
+    return typeof v === 'string' ? v : undefined // skip uploaded files
+  }
+  return typeof data === 'object' ? data[key] : undefined
+}
+
+/** Default target id: the input itself (when it is just an id), or its `id`. */
+export function defaultTargetId(data: any): unknown {
+  return typeof data === 'string' || typeof data === 'number' ? data : field(data, 'id')
+}
+
+/** First row of a result that may be `[row]` (insert ... returning) or `row`. */
+export const firstRow = (result: any) => (Array.isArray(result) ? result[0] : result)
+
+const by = (key: string) => (data: any) => field(data, key)
+const on = (v: unknown) => v === true || v === 'true' || v === 'on' || v === '1'
+const money = (v: unknown) => {
+  const n = Number(v)
+  return Number.isFinite(n) ? `GH₵${n.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
+}
+
+const CHAT_ACTIONS: Record<string, string> = {
+  delete: 'Deleted a nominee chat message',
+  pin: 'Pinned a nominee chat message',
+  unpin: 'Unpinned a nominee chat message',
+  mute: 'Muted a nominee in the chat',
+  unmute: 'Unmuted a nominee in the chat',
+}
+
+export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
+  // ---- Events
+  createEventFn: { action: 'event.create', category: 'events', target: 'event', created: true, text: ({ t }) => `Created event${t}` },
+  updateEventFn: { action: 'event.update', category: 'events', target: 'event', text: ({ t }) => `Updated event${t}` },
+  updateEventActiveStateFn: {
+    action: 'event.active', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `${on(field(data, 'isActive')) ? 'Activated' : 'Deactivated'} event${t}`,
+  },
+  deleteEventFn: { action: 'event.delete', category: 'events', target: 'event', text: ({ t }) => `Deleted event${t}` },
+  resetEventFn: {
+    action: 'event.reset', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => {
+      const parts = Object.entries(field(data, 'parts') ?? {}).filter(([, v]) => v).map(([k]) => k)
+      return `Reset event${t}${parts.length ? ` (removed ${parts.join(', ')})` : ''}`
+    },
+  },
+  createCategoryFn: { action: 'category.create', category: 'events', target: 'category', created: true, text: ({ t }) => `Created category${t}`, meta: (d) => ({ eventId: field(d, 'eventId') }) },
+  updateCategoryFn: { action: 'category.update', category: 'events', target: 'category', text: ({ t }) => `Updated category${t}` },
+  deleteCategoryFn: { action: 'category.delete', category: 'events', target: 'category', text: ({ t }) => `Deleted category${t}` },
+  createContestantFn: { action: 'nominee.create', category: 'events', target: 'nominee', created: true, text: ({ t }) => `Added nominee${t}` },
+  updateContestantFn: { action: 'nominee.update', category: 'events', target: 'nominee', text: ({ t }) => `Updated nominee${t}` },
+  deleteContestantFn: { action: 'nominee.delete', category: 'events', target: 'nominee', text: ({ t }) => `Deleted nominee${t}` },
+  commitNomineeImportFn: {
+    action: 'nominee.import', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => {
+      const rows = field(data, 'rows')
+      const n = Array.isArray(rows) ? rows.length : 0
+      return `Imported ${n} nominee${n === 1 ? '' : 's'} into event${t}`
+    },
+  },
+  nomineeInviteFn: {
+    action: 'nominee.invite', category: 'events', target: 'nominee', id: by('contestantId'),
+    text: ({ t, data }) => {
+      const a = field(data, 'action')
+      return a === 'sms' ? `Sent a portal invite by SMS to nominee${t}`
+        : a === 'reset' ? `Reset the portal access code of nominee${t}`
+        : `Opened the portal invite of nominee${t}`
+    },
+  },
+  setNomineeResultsViewFn: {
+    action: 'event.nominee_results', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `Set what nominees see of the results for event${t} to "${String(field(data, 'view') ?? '')}"`,
+  },
+  postAdminNomineeChatFn: { action: 'chat.post', category: 'events', target: 'event', id: by('eventId'), text: ({ t }) => `Posted in the nominee chat of event${t}` },
+  moderateNomineeChatFn: {
+    action: 'chat.moderate', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `${CHAT_ACTIONS[String(field(data, 'action'))] ?? 'Moderated the nominee chat'} of event${t}`,
+  },
+
+  // ---- Payments and payouts
+  exportEventTransactionsFn: { action: 'transaction.export', category: 'finance', target: 'event', id: by('eventId'), text: ({ t }) => `Exported the vote transactions of event${t}` },
+  createEventTransactionFn: {
+    action: 'transaction.create', category: 'finance', target: 'transaction', created: true,
+    text: ({ data }) => `Recorded a vote transaction by hand (${Number(field(data, 'votes')) || 0} votes${field(data, 'payAmount') != null ? `, ${money(field(data, 'payAmount'))}` : ''})`,
+  },
+  updateEventTransactionFn: { action: 'transaction.update', category: 'finance', target: 'transaction', text: () => 'Edited a vote transaction' },
+  deleteEventTransactionFn: { action: 'transaction.delete', category: 'finance', target: 'transaction', text: () => 'Deleted a vote transaction' },
+  setEventFeePercentFn: {
+    action: 'event.fee', category: 'finance', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `Set the platform fee of event${t} to ${Number(field(data, 'feePercent'))}%`,
+  },
+  recordWithdrawalFn: {
+    action: 'payout.record', category: 'finance', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `Recorded a payout of ${money(field(data, 'amount'))} for event${t}`,
+  },
+  voidWithdrawalFn: { action: 'payout.void', category: 'finance', target: 'withdrawal', id: by('withdrawalId'), text: () => 'Voided a payout' },
+
+  // ---- Elections
+  createElectionFn: { action: 'election.create', category: 'elections', target: 'election', created: true, text: ({ t }) => `Created election${t}` },
+  updateElectionFn: { action: 'election.update', category: 'elections', target: 'election', text: ({ t }) => `Updated election${t}` },
+  updateElectionStatusFn: {
+    action: 'election.status', category: 'elections', target: 'election', id: by('electionId'),
+    text: ({ t, data }) => `Changed the status of election${t} to ${String(field(data, 'status') ?? '')}`,
+  },
+  updateElectionPublicStateFn: {
+    action: 'election.public', category: 'elections', target: 'election', id: by('electionId'),
+    text: ({ t, data }) => `Made election${t} ${on(field(data, 'makePublic')) ? 'public' : 'private'}`,
+  },
+  resetElectionFn: { action: 'election.reset', category: 'elections', target: 'election', id: by('electionId'), text: ({ t }) => `Reset election${t}` },
+  extendElectionEndTimeFn: {
+    action: 'election.extend', category: 'elections', target: 'election', id: by('electionId'),
+    text: ({ t, data }) => `Extended election${t} by ${Number(field(data, 'hours'))} hours`,
+  },
+  deleteElectionFn: { action: 'election.delete', category: 'elections', target: 'election', text: ({ t }) => `Deleted election${t}` },
+  createPositionFn: { action: 'position.create', category: 'elections', target: 'position', created: true, text: ({ t }) => `Created position${t}` },
+  updatePositionFn: { action: 'position.update', category: 'elections', target: 'position', text: ({ t }) => `Updated position${t}` },
+  deletePositionFn: { action: 'position.delete', category: 'elections', target: 'position', text: ({ t }) => `Deleted position${t}` },
+  createCandidateFn: { action: 'candidate.create', category: 'elections', target: 'candidate', created: true, text: ({ t }) => `Added candidate${t}` },
+  updateCandidateFn: { action: 'candidate.update', category: 'elections', target: 'candidate', text: ({ t }) => `Updated candidate${t}` },
+  deleteCandidateFn: { action: 'candidate.delete', category: 'elections', target: 'candidate', text: ({ t }) => `Deleted candidate${t}` },
+  createVoterFn: { action: 'voter.create', category: 'elections', target: 'voter', created: true, text: ({ t }) => `Added voter${t}` },
+  updateVoterFn: { action: 'voter.update', category: 'elections', target: 'voter', text: ({ t }) => `Updated voter${t}` },
+  deleteVoterFn: { action: 'voter.delete', category: 'elections', target: 'voter', text: ({ t }) => `Deleted voter${t}` },
+  uploadVotersFn: {
+    action: 'voter.upload', category: 'elections', target: 'election', id: (d) => (Array.isArray(d) ? d[0]?.electionId : undefined),
+    text: ({ t, data }) => `Uploaded ${Array.isArray(data) ? data.length : 0} voters to election${t}`,
+  },
+  inviteVoterFn: { action: 'voter.invite', category: 'elections', target: 'voter', text: ({ t }) => `Sent a voting invite to voter${t}` },
+  inviteVotersFn: { action: 'voter.invite_all', category: 'elections', target: 'election', text: ({ t }) => `Sent voting invites to the voters of election${t}` },
+
+  // ---- User management (super admins)
+  setUserEmailVerifiedFn: {
+    action: 'user.email_verified', category: 'users', target: 'user', id: by('userId'),
+    text: ({ t, data }) => `Marked${t} as ${on(field(data, 'emailVerified')) ? 'verified' : 'unverified'}`,
+  },
+  resendVerificationEmailFn: { action: 'user.resend_verification', category: 'users', target: 'user', id: by('userId'), text: ({ t }) => `Resent the verification email to${t}` },
+  setUserPasswordFn: {
+    action: 'user.set_password', category: 'users', target: 'user', id: by('userId'),
+    text: ({ t, data }) => `Set a new password for${t}${field(data, 'signOutEverywhere') === false ? '' : ' and signed them out everywhere'}`,
+  },
+  sendPasswordResetLinkFn: { action: 'user.reset_link', category: 'users', target: 'user', id: by('userId'), text: ({ t }) => `Emailed a password reset link to${t}` },
+  updateElectionAdminSettingsFn: {
+    action: 'election.billing', category: 'elections', target: 'election', id: by('electionId'),
+    text: ({ t, data }) => {
+      const changes = [
+        field(data, 'billAmount') !== undefined ? `bill ${field(data, 'billAmount') === null ? 'cleared' : money(field(data, 'billAmount'))}` : null,
+        field(data, 'billPaid') !== undefined ? (on(field(data, 'billPaid')) ? 'marked paid' : 'marked unpaid') : null,
+        field(data, 'isActive') !== undefined ? (on(field(data, 'isActive')) ? 'enabled' : 'disabled') : null,
+      ].filter(Boolean)
+      return `Changed the billing of election${t}${changes.length ? ` (${changes.join(', ')})` : ''}`
+    },
+  },
+  exportActivityLogFn: {
+    action: 'activity.export', category: 'users', target: 'user', id: by('userId'),
+    text: ({ t }) => (t ? `Exported the activity log of${t}` : 'Exported the platform activity log'),
+  },
+
+  // ---- Content and settings
+  saveBlogPostFn: {
+    action: 'post.save', category: 'content', target: 'post', created: true,
+    text: ({ t, data }) => `${field(data, 'id') ? 'Updated' : 'Created'} blog post${t}${field(data, 'status') === 'published' ? ' (published)' : ' (draft)'}`,
+  },
+  deleteBlogPostFn: { action: 'post.delete', category: 'content', target: 'post', text: ({ t }) => `Deleted blog post${t}` },
+  setSmsGatewayFn: { action: 'settings.sms_gateway', category: 'settings', target: 'platform', text: ({ data }) => `Changed the SMS gateway to ${String(field(data, 'provider') ?? '')}` },
+  sendTestSmsFn: { action: 'settings.test_sms', category: 'settings', target: 'platform', text: ({ data }) => `Sent a test SMS through ${String(field(data, 'provider') ?? 'the gateway')}` },
+}
+
+/** The target's display name carried by the call itself (new title or name). */
+export function labelFromCall(data: any, result: any): string | undefined {
+  const row = firstRow(result)
+  const v = field(data, 'title') ?? field(data, 'name') ?? row?.title ?? row?.name
+  const s = typeof v === 'string' ? v.trim() : ''
+  return s ? s.slice(0, 120) : undefined
+}
+
+/** The target id for a call, from its input or (for new rows) its result. */
+export function targetIdFor(entry: ServerFnActivity, data: any, result?: any): string | undefined {
+  const fromInput = (entry.id ?? defaultTargetId)(data)
+  const fromResult = entry.created ? firstRow(result)?.id : undefined
+  const v = fromInput ?? fromResult
+  return v == null || v === '' ? undefined : String(v).slice(0, 64)
+}
+
+/** The sentence for a call, e.g. 'Updated event "Miss Ghana"'. */
+export function describeCall(entry: ServerFnActivity, data: any, result: any, label: string | undefined): string {
+  return entry.text({ data, result, t: label ? ` "${label}"` : '' }).replace(/\s+/g, ' ').trim()
+}

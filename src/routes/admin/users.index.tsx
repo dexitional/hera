@@ -2,7 +2,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft, Search, UserPlus, ShieldCheck, ShieldOff, Ban,
-  CheckCircle2, XCircle, KeyRound, FolderCog, X, Shield, Copy, MailCheck
+  CheckCircle2, XCircle, KeyRound, FolderCog, X, Shield, Copy, MailCheck, History
 } from "lucide-react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authClient } from "#/lib/auth-client";
@@ -162,6 +162,13 @@ function UsersDirectory() {
           >
             <span>{totalCount} Accounts</span>
           </button>
+          <Link
+            to="/admin/activity"
+            className="flex items-center gap-2 border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white text-xs px-3.5 py-2 rounded-lg font-medium transition-all"
+          >
+            <History className="w-4 h-4" />
+            <span>Activity Log</span>
+          </Link>
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
@@ -199,6 +206,7 @@ function UsersDirectory() {
                 <th className="px-6 py-4 text-center">Status</th>
                 <th className="px-6 py-4 text-center">Elections</th>
                 <th className="px-6 py-4 text-center">Events</th>
+                <th className="px-6 py-4">Joined</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -254,6 +262,11 @@ function UsersDirectory() {
                       <span className="font-mono text-xs font-bold bg-zinc-900 border border-zinc-800 text-zinc-300 px-2 py-1 rounded">
                         {u.eventsCount}
                       </span>
+                    </td>
+
+                    <td className="px-6 py-4 align-middle whitespace-nowrap" title={new Date(u.createdAt).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" })}>
+                      <span className="block text-xs text-zinc-300">{new Date(u.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
+                      <span className="block text-[11px] text-zinc-500">{new Date(u.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
                     </td>
 
                     <td className="px-6 py-4 align-middle text-right">
@@ -314,7 +327,7 @@ function UsersDirectory() {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={7} className="text-center py-12 border border-dashed border-zinc-900 rounded-b-xl text-zinc-500 text-xs">
+                  <td colSpan={8} className="text-center py-12 border border-dashed border-zinc-900 rounded-b-xl text-zinc-500 text-xs">
                     No accounts found matching your search.
                   </td>
                 </tr>

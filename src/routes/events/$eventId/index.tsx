@@ -45,7 +45,7 @@ function RouteComponent() {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div className="min-w-0 flex-1">
               {/* Back button on the same line as the title. */}
-              <div className="flex items-start gap-3 sm:gap-4 mb-4">
+              <div className="flex items-start gap-3 sm:gap-4">
                 <Link
                   to="/events"
                   aria-label="Back to events"
@@ -60,9 +60,6 @@ function RouteComponent() {
                   {event.title}
                 </h1>
               </div>
-              <p className="text-base md:text-lg text-zinc-300 max-w-2xl">
-                {event.description}
-              </p>
             </div>
             <span
               className={`text-xs px-3 py-1.5 rounded-full font-bold shrink-0 ${
@@ -76,6 +73,11 @@ function RouteComponent() {
               {status === "LIVE" ? "Live" : status === "UPCOMING" ? "Upcoming" : "Past"}
             </span>
           </div>
+
+          {/* Full width under the title row (not squeezed beside the status badge). */}
+          <p className="mt-4 w-full text-base md:text-lg text-zinc-300 whitespace-pre-line wrap-break-word">
+            {event.description}
+          </p>
 
           <div className="flex items-center gap-3 flex-wrap mt-6">
             {withCategories ? (
