@@ -40,25 +40,26 @@ function RouteComponent() {
     <div className="min-h-screen bg-[#0d1f36] text-white antialiased font-sans">
       <main className="w-full">
         <section className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 pt-6 sm:pt-10 lg:pt-14 pb-8 animate-in fade-in slide-in-from-top-4 duration-500">
-          <div className="mb-6">
-            <Link
-              to="/events"
-              className="p-2 w-10 h-10 flex items-center justify-center rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40 inline-flex"
-            >
-              <ArrowLeft className="w-5 h-5 text-purple-400" />
-            </Link>
-          </div>
-
           {/* The event banner isn't shown on this page. */}
 
           <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <h1
-                className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-4 leading-tight capitalize"
-                style={{ fontFamily: "Inter, sans-serif" }}
-              >
-                {event.title}
-              </h1>
+            <div className="min-w-0 flex-1">
+              {/* Back button on the same line as the title. */}
+              <div className="flex items-start gap-3 sm:gap-4 mb-4">
+                <Link
+                  to="/events"
+                  aria-label="Back to events"
+                  className="mt-0.5 md:mt-2 p-2 w-10 h-10 shrink-0 flex items-center justify-center rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40"
+                >
+                  <ArrowLeft className="w-5 h-5 text-purple-400" />
+                </Link>
+                <h1
+                  className="min-w-0 text-3xl md:text-5xl font-extrabold tracking-tight text-white leading-tight capitalize break-words"
+                  style={{ fontFamily: "Inter, sans-serif" }}
+                >
+                  {event.title}
+                </h1>
+              </div>
               <p className="text-base md:text-lg text-zinc-300 max-w-2xl">
                 {event.description}
               </p>
@@ -135,7 +136,7 @@ function RouteComponent() {
             </div>
             <NomineeGrid
               nominees={event.nominees}
-              event={{ id: event.id, title: event.title, unitPrice: event.unitPrice }}
+              event={{ id: event.id, title: event.title, unitPrice: event.unitPrice, imageUrl: event.imageUrl }}
               emptyText="No contestants have been added to this event yet."
             />
           </>

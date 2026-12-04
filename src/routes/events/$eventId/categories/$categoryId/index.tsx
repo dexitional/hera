@@ -32,23 +32,25 @@ function RouteComponent() {
     <div className="min-h-screen bg-[#0d1f36] text-white antialiased font-sans">
       <main className="w-full">
         <section className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 pt-6 sm:pt-6 pb-8 animate-in fade-in slide-in-from-top-4 duration-500">
-          <div className="mb-6 sm:mb-4">
-            <Link
-              className="p-3 rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40 inline-flex"
-              to={category.isDefault ? "/events/$eventId" : "/events/$eventId/categories"}
-              params={{ eventId }}
-            >
-              <ArrowLeft className="w-5 h-5 text-purple-400" />
-            </Link>
-          </div>
           <div className="flex flex-col sm:flex-row items-start gap-4">
-            <div className="flex-1">
-              <h1
-                className="text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2 leading-tight"
-                style={{ fontFamily: "Inter, sans-serif" }}
-              >
-                {category.name}
-              </h1>
+            <div className="flex-1 min-w-0">
+              {/* Back button on the same line as the title. */}
+              <div className="flex items-center gap-3 mb-2">
+                <Link
+                  aria-label="Back"
+                  className="p-2.5 shrink-0 rounded-2xl bg-slate-600/10 hover:bg-slate-600/20 transition-colors border border-slate-600/20 hover:border-slate-600/40 inline-flex"
+                  to={category.isDefault ? "/events/$eventId" : "/events/$eventId/categories"}
+                  params={{ eventId }}
+                >
+                  <ArrowLeft className="w-5 h-5 text-purple-400" />
+                </Link>
+                <h1
+                  className="min-w-0 text-2xl md:text-3xl font-extrabold tracking-tight text-white leading-tight break-words"
+                  style={{ fontFamily: "Inter, sans-serif" }}
+                >
+                  {category.name}
+                </h1>
+              </div>
               <p className="text-base text-zinc-400 mb-4 max-w-3xl">
                 {category.description}
               </p>
@@ -72,7 +74,7 @@ function RouteComponent() {
 
         <NomineeGrid
           nominees={category.contestants.map((c: any) => ({ ...c, categoryId: category.id, categoryName: category.name }))}
-          event={{ id: category.event.id, title: category.event.title, unitPrice: category.event.unitPrice }}
+          event={{ id: category.event.id, title: category.event.title, unitPrice: category.event.unitPrice, imageUrl: category.event.imageUrl }}
           emptyText="There are no nominees in this category at the moment."
         />
       </main>

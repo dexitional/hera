@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Image as ImageIcon, Link2, ScanQrCode, User, Users } from 'lucide-react'
 import { Dialog, DialogTrigger } from '#/components/ui/dialog'
 import PayMode from '#/components/PayMode'
+import NomineeBackdrop from '#/components/event/NomineeBackdrop'
 import { modalPage, useModalPageState, type ModalNominee } from '#/lib/utils'
 
 export type GridNominee = {
@@ -9,6 +10,7 @@ export type GridNominee = {
   name: string
   tagline?: string | null
   imageUrl?: string | null
+  flyerUrl?: string | null
   code: string
   categoryId: string
   categoryName: string
@@ -25,7 +27,7 @@ export default function NomineeGrid({
   emptyText = 'There are no nominees here at the moment.',
 }: {
   nominees: GridNominee[]
-  event: { id: string; title: string; unitPrice: number | null }
+  event: { id: string; title: string; unitPrice: number | null; imageUrl?: string | null }
   emptyText?: string
 }) {
   const modal = useModalPageState()
@@ -77,20 +79,22 @@ export default function NomineeGrid({
                   style={{ animationDelay: `${Math.min(index, 8) * 60}ms`, animationDuration: "500ms" }}
                   className="rounded-3xl bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 overflow-hidden hover:border-slate-600/40 transition-all duration-300 group shadow-lg relative animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
                 >
-                  <div className="relative h-72 w-full bg-slate-800/40">
+                  <div className="relative h-72 w-full overflow-hidden bg-slate-800/40">
+                    {/* Background: the nominee's flyer, else the event logo; the photo sits on top, whole. */}
+                    <NomineeBackdrop flyerUrl={contestant.flyerUrl} eventImageUrl={event.imageUrl} />
                     {contestant.imageUrl ? (
                       <div className="relative w-full h-full">
                         <img
                           alt={contestant.name}
                           loading="lazy"
                           decoding="async"
-                          className="w-full h-full object-cover object-[center_20%] transition-opacity duration-300 opacity-100"
+                          className={`w-full h-full transition-opacity duration-300 opacity-100 ${contestant.flyerUrl || event.imageUrl ? "object-contain" : "object-cover object-[center_20%]"}`}
                           src={contestant.imageUrl}
                         />
                       </div>
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <User className="w-16 h-16 text-zinc-600" />
+                      <div className="relative w-full h-full flex items-center justify-center">
+                        <User className="w-16 h-16 text-zinc-400" />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-linear-to-t from-black/40 to-transparent"></div>
