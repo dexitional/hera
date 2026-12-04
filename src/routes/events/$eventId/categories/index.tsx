@@ -1,6 +1,7 @@
 import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { usesCategories } from "#/lib/event-types";
 import { ArrowLeft, ArrowRight, Clock, Search, ThumbsUp, Users } from "lucide-react";
 import moment from "moment";
 import { useRef, useState } from "react";
@@ -22,7 +23,10 @@ export const Route = createFileRoute("/events/$eventId/categories/")({
   component: RouteComponent,
   loader: async ({ context, params }: any) => {
     const eventId = params.eventId;
-    return await context.queryClient.ensureQueryData(eventQueryOptions(eventId));
+    const event: any = await context.queryClient.ensureQueryData(eventQueryOptions(eventId));
+    // Pageants and reality shows have no categories: their nominees are on the event page.
+    if (!usesCategories(event?.eventType)) throw redirect({ to: "/events/$eventId", params: { eventId } });
+    return event;
   },
   pendingComponent: () => <PanelSkeleton />,
 });

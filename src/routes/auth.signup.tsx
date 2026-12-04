@@ -89,17 +89,21 @@ function RouteComponent() {
         <section className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 pt-6 sm:pt-10 lg:pt-14 pb-8">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
             
-            {/* Left Side: Marketing Info */}
-            <div>
-              <div className="flex items-center gap-3 mb-6"></div>
-              <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-white mb-6 leading-tight text-left font-sans">
+            {/* Left Side: Marketing Info. Below lg it dissolves into the grid
+                (display: contents) so the form sits between the heading and
+                the feature cards: heading, form, then cards. */}
+            <div className="max-lg:contents!">
+              <div className="max-lg:order-1!">
+              <div className="flex items-center gap-3 mb-6 max-sm:mb-0!"></div>
+              <h1 className="text-4xl max-sm:text-2xl! md:text-5xl font-extrabold tracking-tight text-white mb-6 max-sm:mb-3! leading-tight text-left font-sans">
                 Join Heravote Today
               </h1>
-              <p className="text-lg md:text-xl text-zinc-300 mb-8 text-left max-w-lg">
+              <p className="text-lg md:text-xl text-zinc-300 mb-8 max-lg:mb-0! text-left max-w-lg">
                   Create your corporate account to launch secure organizational elections, manage events pipelines, and deliver fully auditable, transparent voting experiences.
               </p>
+              </div>
 
-              <div className="grid grid-cols-1 gap-4 mb-8">
+              <div className="grid grid-cols-1 gap-4 mb-8 max-lg:order-3!">
                 {/* Easy Registration */}
                 <div className="rounded-3xl bg-[#6d28d9]/8 p-6 flex items-center gap-4">
                   <UserPlus className="w-8 h-8 text-purple-400 shrink-0" />
@@ -129,8 +133,8 @@ function RouteComponent() {
               </div>
             </div>
 
-            {/* Right Side: Sign-Up Form Container */}
-            <div>
+            {/* Right Side: Sign-Up Form Container (second on small screens) */}
+            <div className="max-lg:order-2!">
               <div className="bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 rounded-3xl p-8 shadow-xl">
                 <div className="mb-6">
                   <h2 className="text-2xl font-extrabold text-white mb-2 font-sans">

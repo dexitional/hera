@@ -421,7 +421,7 @@ function ShareKit() {
   useEffect(() => {
     if (!assets || !canvas.current) return;
     setDrawing(true);
-    drawPoster(canvas.current, { format, theme, name: me.contestant.name, category: me.category.name, event: me.event.title, code, url, photo: assets.photo, qr: assets.qr })
+    drawPoster(canvas.current, { format, theme, name: me.contestant.name, category: me.category.isDefault ? 'Contestant' : me.category.name, event: me.event.title, code, url, photo: assets.photo, qr: assets.qr })
       .finally(() => setDrawing(false));
   }, [assets, format, theme, me, code, url]);
 
@@ -445,7 +445,7 @@ function ShareKit() {
   };
 
   const captions = [
-    { label: "Announcement", text: `🗳️ I've been nominated for ${me.category.name} at ${me.event.title}! Please vote for me here: ${url}\nVoting code: ${code}. No data? Dial ${USSD_SHORTCODE} and enter ${code} (or dial ${ussdDialFor(code)} to go straight to my vote). Thank you! 🙏` },
+    { label: "Announcement", text: `🗳️ ${me.category.isDefault ? `I'm a contestant in ${me.event.title}` : `I've been nominated for ${me.category.name} at ${me.event.title}`}! Please vote for me here: ${url}\nVoting code: ${code}. No data? Dial ${USSD_SHORTCODE} and enter ${code} (or dial ${ussdDialFor(code)} to go straight to my vote). Thank you! 🙏` },
     { label: "Short & sweet", text: `Vote ${me.contestant.name} for ${me.category.name}! ✨ ${url} (code ${code})` },
     { label: "Final push", text: `⏳ Voting is still open and every vote counts! Support me in ${me.category.name}: ${url}\nCode: ${code} · USSD: ${USSD_SHORTCODE} or ${ussdDialFor(code)}` },
   ];

@@ -147,7 +147,11 @@ function EventLiveFeed() {
           {/* Slider Header Context Row Selector Panel */}
           <div className="flex items-center justify-between bg-zinc-900/40 border border-zinc-800 p-3 rounded-xl">
             <span className="text-xs text-zinc-400 font-medium">
-              Category <b className="text-purple-400 font-mono">{totalCategoriesCount > 0 ? currentCategoryIndex + 1 : 0}</b> of <b className="text-white font-mono">{totalCategoriesCount}</b>
+              {eventDetails?.eventType && eventDetails.eventType !== "dinner" ? (
+                <>All contestants{eventDetails.cycleLabel ? <> · <b className="text-purple-400">{eventDetails.cycleLabel}</b></> : null}</>
+              ) : (
+                <>Category <b className="text-purple-400 font-mono">{totalCategoriesCount > 0 ? currentCategoryIndex + 1 : 0}</b> of <b className="text-white font-mono">{totalCategoriesCount}</b></>
+              )}
             </span>
 
             <div className="flex gap-2">

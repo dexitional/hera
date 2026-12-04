@@ -1,4 +1,4 @@
-import { CalendarCheck, Landmark, LayoutDashboard, Settings, Sparkles, Users } from 'lucide-react'
+import { CalendarCheck, Landmark, LayoutDashboard, Newspaper, Settings, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export type NavItem = {
@@ -16,6 +16,7 @@ export const MAIN_NAV: NavItem[] = [
   { label: 'Events', to: '/admin/events', icon: Sparkles, keywords: 'awards nominees categories votes' },
   { label: 'Revenue', to: '/admin/revenue', icon: Landmark, keywords: 'withdrawals payouts fees money', superOnly: true },
   { label: 'Users', to: '/admin/users', icon: Users, keywords: 'accounts admins organisations', superOnly: true },
+  { label: 'Content', to: '/admin/content', icon: Newspaper, keywords: 'blog posts articles news cms', superOnly: true },
 ]
 
 export const SECONDARY_NAV: NavItem[] = [
@@ -36,12 +37,13 @@ const SEGMENT_LABELS: Record<string, string> = {
   manage: 'Overview', voters: 'Voters', candidates: 'Candidates', positions: 'Positions', feed: 'Live feed',
   adminfeed: 'Admin feed', results: 'Results', edit: 'Edit', new: 'New', categories: 'Categories',
   contestants: 'Nominees', transactions: 'Transactions', chat: 'Nominees chat', invoice: 'Invoice', receipt: 'Receipt', pay: 'Payment',
-  organizations: 'Organisations', public: 'Public page',
+  organizations: 'Organisations', public: 'Public page', content: 'Content',
 }
 // What an ID segment is, based on the segment before it.
 const ID_LABELS: Record<string, string> = {
   elections: 'Election', events: 'Event', users: 'User', voters: 'Voter', candidates: 'Candidate',
   positions: 'Position', categories: 'Category', contestants: 'Nominee', transactions: 'Transaction',
+  content: 'Post',
 }
 // Where an ID crumb should link (its overview page).
 const ID_LINKS: Record<string, (id: string) => string> = {

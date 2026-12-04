@@ -100,7 +100,7 @@ function RouteComponent() {
                   </div>
                   <ShareMenu
                     title={nominee.name}
-                    text={`Vote for ${nominee.name} in ${nominee.category.name}!`}
+                    text={`Vote for ${nominee.name} in ${nominee.category.isDefault ? nominee.event.title : nominee.category.name}!`}
                   />
                 </div>
               </div>
@@ -136,10 +136,11 @@ function RouteComponent() {
                 <div className="space-y-6 animate-in fade-in slide-in-from-right-4 duration-500 delay-200 fill-mode-both">
                   <div className="bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 rounded-3xl p-6">
                     <h2 className="text-xl font-extrabold mb-4" style={{ fontFamily: "Inter, sans-serif" }}>
-                      Category &amp; Event
+                      {nominee.category.isDefault ? "Event" : <>Category &amp; Event</>}
                     </h2>
                     <div className="space-y-4">
-                      <div className="flex items-center gap-3">
+                      {/* Pageants and reality shows have no categories. */}
+                      <div className={`flex items-center gap-3 ${nominee.category.isDefault ? "hidden" : ""}`}>
                         <div className="w-12 h-12 rounded-full bg-purple-500/20 flex items-center justify-center flex-shrink-0">
                           <Award className="w-6 h-6 text-purple-400" />
                         </div>
@@ -179,7 +180,7 @@ function RouteComponent() {
                         Vote Now
                       </h2>
                       <p className="text-sm text-zinc-300 mb-4">
-                        Support {nominee.name} in {nominee.category.name}
+                        Support {nominee.name} in {nominee.category.isDefault ? nominee.event.title : nominee.category.name}
                       </p>
                       {nominee.event.unitPrice != null && (
                         <p className="text-sm text-zinc-300">

@@ -43,4 +43,9 @@ describe('navFor', () => {
     expect(navFor(MAIN_NAV, false).map((n) => n.label)).toEqual(['Dashboard', 'Elections', 'Events']);
     expect(navFor(MAIN_NAV, true).map((n) => n.label)).toContain('Revenue');
   });
+  it('gives only super admins Content management', () => {
+    expect(navFor(MAIN_NAV, false).map((n) => n.label)).not.toContain('Content');
+    expect(navFor(MAIN_NAV, true).map((n) => n.label)).toContain('Content');
+    expect(breadcrumbsFor(`/admin/content/${ID}/edit`).map((c) => c.label)).toEqual(['Dashboard', 'Content', 'Post', 'Edit']);
+  });
 });

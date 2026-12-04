@@ -7,6 +7,7 @@ import {
 import { deleteEventFn, getEventsFn } from "#/server/tenant-events";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TableSkeleton } from "#/components/ui/skeleton";
+import { EVENT_TYPE_LABELS, asEventType, usesCategories } from "#/lib/event-types";
 import ScopeToggle, { OwnerLine, type ListScope } from "#/components/admin/ScopeToggle";
 
 const eventsQueryOptions = (scope: ListScope = 'mine') => ({
@@ -185,8 +186,9 @@ function EventsDirectory() {
                       <td className="px-6 py-4 align-middle text-center">
                         <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold bg-zinc-900 border border-zinc-800 text-purple-400 px-2.5 py-1 rounded shadow-inner">
                           <FolderTree className="w-3.5 h-3.5 text-zinc-500" />
-                          <span>{event.categoriesCount}</span>
+                          <span>{usesCategories(event.eventType) ? event.categoriesCount : "—"}</span>
                         </div>
+                        <div className="mt-1 text-[10px] text-zinc-500">{EVENT_TYPE_LABELS[asEventType(event.eventType)]}</div>
                       </td>
 
                       <td className="px-6 py-4 align-middle text-center">

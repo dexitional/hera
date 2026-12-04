@@ -175,17 +175,6 @@ export function prepareVotersForBulkImport<T extends VoterImportRow>(rows: T[]) 
 }
 
 
-/**
- * 4-digit contestant code between 1000 and 9999, e.g. "3445". Digits only, so
- * voters can dial it straight into the USSD shortcut (*928*330*1*3445#).
- * Codes created earlier may be 5 characters ("23445", "A3243"); those still
- * work in full, or by their last 4 digits.
- */
-export const generateContestantCode = () => {
-  const [value] = globalThis.crypto.getRandomValues(new Uint32Array(1));
-  return String(1000 + (value % 9000));
-};
-
 export const generateTokenCode = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // Omitted easily confused chars like 0, O, 1, I
   let result = "";

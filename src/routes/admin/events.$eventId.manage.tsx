@@ -9,6 +9,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useState } from "react";
 import { ManageDashboardSkeleton } from "#/components/ui/skeleton";
 import { NomineePortalSettings } from "#/components/admin/NomineePortalSettings";
+import { EVENT_TYPE_LABELS, VOTING_CYCLE_LABELS, asEventType, usesCategories } from "#/lib/event-types";
 
 const eventOverviewQueryOptions = (eventId: any) => ({
   queryKey: ['event-overview', eventId],
@@ -123,6 +124,14 @@ function ManageEventConsole() {
               <Sliders className="w-5 h-5 text-purple-400 shrink-0" />
               <span className="truncate">Manage: {event.title}</span>
             </h1>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span className="rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-purple-300">{EVENT_TYPE_LABELS[asEventType(event.eventType)]}</span>
+              {event.currentCycle && (
+                <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 text-zinc-300">
+                  {VOTING_CYCLE_LABELS[event.votingCycle as keyof typeof VOTING_CYCLE_LABELS]} votes · {event.currentCycle.label}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -204,14 +213,20 @@ function ManageEventConsole() {
         {/* Card 4: Accumulated Vote Count Density */}
         <div className="bg-[#0a192a]/50 border border-zinc-800 p-4 rounded-xl">
           <p className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider flex items-center gap-1">
-            <Flame className="w-3.5 h-3.5 text-orange-500" /> Aggregate Votes Cast
+            <Flame className="w-3.5 h-3.5 text-orange-500" /> {event.currentCycle ? "Votes This Cycle" : "Aggregate Votes Cast"}
           </p>
           <h3 className="text-2xl font-black text-white mt-1.5 font-mono">
-            {(event.counts?.votesCast ?? 0).toLocaleString()}
+            {(event.currentCycle ? event.currentCycle.votes : event.counts?.votesCast ?? 0).toLocaleString()}
           </h3>
-          <p className="text-[10px] text-emerald-400 mt-2 font-medium flex items-center gap-1">
-            Stream data ticker sync healthy
-          </p>
+          {event.currentCycle ? (
+            <p className="text-[10px] text-zinc-400 mt-2 font-medium">
+              Resets {new Date(event.currentCycle.endsAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · All time: {(event.counts?.votesCast ?? 0).toLocaleString()}
+            </p>
+          ) : (
+            <p className="text-[10px] text-emerald-400 mt-2 font-medium flex items-center gap-1">
+              Stream data ticker sync healthy
+            </p>
+          )}
         </div>
 
       </div>
@@ -222,9 +237,10 @@ function ManageEventConsole() {
           <LayoutGrid className="w-4 h-4" /> Structural Sectors
         </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className={`grid grid-cols-1 gap-6 ${usesCategories(event.eventType) ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
 
-          {/* MODULE SECTOR 1: CATEGORIES ARCHITECTURE */}
+          {/* MODULE SECTOR 1: CATEGORIES ARCHITECTURE (dinners only: pageants and reality shows have none) */}
+          {usesCategories(event.eventType) && (
           <div className="bg-[#0a192a]/50 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between hover:border-zinc-700 transition-all group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -261,6 +277,8 @@ function ManageEventConsole() {
               </Link>
             </div>
           </div>
+
+          )}
 
           {/* MODULE SECTOR 2: CONTESTANTS PROFILES */}
           <div className="bg-[#0a192a]/50 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between hover:border-zinc-700 transition-all group">

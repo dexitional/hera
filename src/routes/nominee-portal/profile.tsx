@@ -82,7 +82,7 @@ function NomineeProfile() {
             {firstTime ? "Complete your profile" : "Edit your profile"}
           </h1>
           <p className="text-zinc-300">
-            {me.category.name} · {me.event.title}. This is what voters see on your voting page.
+            {me.category.isDefault ? me.event.title : `${me.category.name} · ${me.event.title}`}. This is what voters see on your voting page.
           </p>
         </Reveal>
 

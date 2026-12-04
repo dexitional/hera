@@ -8,7 +8,7 @@ import { normalizePhone } from '#/lib/phone';
 import { parseSettlement } from '#/lib/settlement';
 import { nomineeMediaFrom } from './nominee-media';
 import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
-import { generateContestantCode } from '#/lib/utils';
+import { allocateCodes } from '#/lib/contestant-codes';
 import { creditCardVote } from './paystack-credit';
 import { processImageUpload } from './image-upload';
 import { assertCategoryAccess, assertContestantAccess, assertEventAccess, eventOwnerScope, isSuperAdmin } from './access-control';
@@ -16,6 +16,8 @@ import { computeRevenue } from './event-revenue';
 import { loadWithdrawnByEvent } from './event-revenue-queries';
 import { buildTransactionsWorkbook, exportFilename } from './transactions-export';
 import { paystackPayerContact } from './paystack-payer';
+import { inCycle, loadSequentialCodes, paidVotesIn, resultsCycle, syncEventStructure } from './event-structure';
+import { asEventType, asVotingCycle, currentCycleFor, cycleLabel, usesCategories } from '#/lib/event-types';
 
 // ==========================================
 // EVENTS FUNCTIONS
@@ -35,10 +37,13 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
         endAt: events.endAt,
         unitPrice: events.unitPrice,
         isActive: events.isActive,
-        categoriesCount: sql<number>`count(${categories.id})::int`,
+        eventType: events.eventType,
+        categoriesCount: sql<number>`count(distinct ${categories.id}) filter (where not ${categories.isDefault})::int`,
+        nomineesCount: sql<number>`count(${contestants.id})::int`,
       })
       .from(events)
       .leftJoin(categories, eq(categories.eventId, events.id))
+      .leftJoin(contestants, eq(contestants.categoryId, categories.id))
       .where(eq<any>(events.isActive, true))
       .groupBy(events.id)
       .orderBy(desc(events.createdAt));
@@ -57,21 +62,49 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
       throw new Error("This event isn't available right now. It may have ended or not be open for voting yet.");
     }
 
-    const categoryRows = await db
-      .select({
-        id: categories.id,
-        name: categories.name,
-        description: categories.description,
-        code: categories.code,
-        contestantsCount: sql<number>`count(${contestants.id})::int`,
-      })
-      .from(categories)
-      .leftJoin(contestants, eq(contestants.categoryId, categories.id))
-      .where(eq<any>(categories.eventId, eventId))
-      .groupBy(categories.id)
-      .orderBy(asc(categories.createdAt));
+    const withCategories = usesCategories(eventRecord.eventType);
+    const categoryRows = withCategories
+      ? await db
+          .select({
+            id: categories.id,
+            name: categories.name,
+            description: categories.description,
+            code: categories.code,
+            contestantsCount: sql<number>`count(${contestants.id})::int`,
+          })
+          .from(categories)
+          .leftJoin(contestants, eq(contestants.categoryId, categories.id))
+          .where(and(eq<any>(categories.eventId, eventId), eq(categories.isDefault, false)))
+          .groupBy(categories.id)
+          .orderBy(asc(categories.createdAt))
+      : [];
+    // Pageants and reality shows list their nominees on the event page itself.
+    const nomineeRows = withCategories
+      ? []
+      : await db
+          .select({
+            id: contestants.id,
+            name: contestants.name,
+            tagline: contestants.tagline,
+            imageUrl: contestants.imageUrl,
+            code: contestants.code,
+            order: contestants.order,
+            categoryId: contestants.categoryId,
+            categoryName: categories.name,
+          })
+          .from(contestants)
+          .innerJoin(categories, eq(contestants.categoryId, categories.id))
+          .where(eq<any>(categories.eventId, eventId))
+          .orderBy(asc(contestants.order), asc(contestants.name));
 
     return {
+      eventType: eventRecord.eventType,
+      votingCycle: eventRecord.votingCycle,
+      currentCycle: (() => {
+        const w = currentCycleFor(eventRecord);
+        return w ? { label: cycleLabel(eventRecord.votingCycle as any, w), endsAt: w.end.toISOString() } : null;
+      })(),
+      nominees: nomineeRows,
       id: eventRecord.id,
       title: eventRecord.title,
       description: eventRecord.description,
@@ -109,12 +142,14 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
       name: row.category.name,
       description: row.category.description,
       code: row.category.code,
+      isDefault: row.category.isDefault,
       event: {
         id: row.event.id,
         title: row.event.title,
         startAt: row.event.startAt,
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,
+        eventType: row.event.eventType,
       },
       contestants: contestantRows.map((c) => ({
         id: c.id,
@@ -151,13 +186,15 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
       code: row.contestant.code,
       flyerUrl: row.contestant.flyerUrl,
       introVideoUrl: row.contestant.introVideoUrl,
-      category: { id: row.category.id, name: row.category.name },
+      // isDefault: the event has no categories, so only the event is named.
+      category: { id: row.category.id, name: row.category.name, isDefault: row.category.isDefault },
       event: {
         id: row.event.id,
         title: row.event.title,
         startAt: row.event.startAt,
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,
+        eventType: row.event.eventType,
       },
     };
   });
@@ -182,7 +219,9 @@ export const getEventsFn = createServerFn({ method: 'GET' })
         isActive: events.isActive,
         adminId: events.adminId,
         createdAt: events.createdAt,
-        categoriesCount: sql<number>`count(${categories.id})::int`,
+        eventType: events.eventType,
+        votingCycle: events.votingCycle,
+        categoriesCount: sql<number>`count(${categories.id}) filter (where not ${categories.isDefault})::int`,
         ownerName: user.name,
         ownerOrganization: user.organization,
         ownerEmail: user.email,
@@ -233,18 +272,26 @@ export const createEventFn = createServerFn({ method: 'POST' })
       fit: 'cover',
       quality: 80,
     });
-    const [created] = await db.insert(events).values({
-      ...settlement,
-      title: data.get("title") as string,
-      description: data.get("description") as string,
-      startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
-      endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
-      unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
-      isActive: data.get("isActive") === "true",
-      adminId: targetAdminId,
-      ...(imageUrl && { imageUrl }),
-    }).returning();
-    return created;
+    const eventType = asEventType(data.get("eventType"));
+    const votingCycle = asVotingCycle(eventType, data.get("votingCycle"));
+    return await db.transaction(async (tx) => {
+      const [created] = await tx.insert(events).values({
+        ...settlement,
+        title: data.get("title") as string,
+        description: data.get("description") as string,
+        startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
+        endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
+        unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
+        isActive: data.get("isActive") === "true",
+        eventType,
+        votingCycle,
+        adminId: targetAdminId,
+        ...(imageUrl && { imageUrl }),
+      }).returning();
+      // Pageants and reality shows get their hidden nominees category now.
+      await syncEventStructure(tx, { id: created.id, title: created.title, eventType });
+      return created;
+    });
   });
 
 export const updateEventFn = createServerFn({ method: 'POST' })
@@ -266,22 +313,31 @@ export const updateEventFn = createServerFn({ method: 'POST' })
       quality: 80,
     });
 
-    const [updated] = await db
-      .update(events)
-      .set({
-        ...settlement,
-        title: data.get("title") as string,
-        description: data.get("description") as string,
-        startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
-        endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
-        unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
-        isActive: data.get("isActive") === "true",
-        ...(imageUrl && { imageUrl }),
-      })
-      .where(ownershipFilter)
-      .returning();
-
-    return updated;
+    const eventType = asEventType(data.get("eventType"));
+    const votingCycle = asVotingCycle(eventType, data.get("votingCycle"));
+    return await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(events)
+        .set({
+          ...settlement,
+          title: data.get("title") as string,
+          description: data.get("description") as string,
+          startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
+          endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
+          unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
+          isActive: data.get("isActive") === "true",
+          eventType,
+          votingCycle,
+          ...(imageUrl && { imageUrl }),
+        })
+        .where(ownershipFilter)
+        .returning();
+      if (!updated) throw new Error("We couldn't find that event. It may have been removed, or you may not have access to it.");
+      // A type change adds, takes over or releases the hidden category (and
+      // refuses a switch the event's nominees can't follow).
+      await syncEventStructure(tx, { id: updated.id, title: updated.title, eventType });
+      return updated;
+    });
   });
 
 export const updateEventActiveStateFn = createServerFn({ method: 'POST' })
@@ -343,7 +399,7 @@ export const getEventOverviewFn = createServerFn({ method: 'GET' })
       db
         .select({ count: sql<number>`count(${categories.id})::int` })
         .from(categories)
-        .where(eq<any>(categories.eventId, eventId)),
+        .where(and(eq<any>(categories.eventId, eventId), eq(categories.isDefault, false))),
       db
         .select({ count: sql<number>`count(${contestants.id})::int` })
         .from(contestants)
@@ -370,7 +426,23 @@ export const getEventOverviewFn = createServerFn({ method: 'GET' })
     const withdrawnTotal = (await loadWithdrawnByEvent(db, [eventId])).get(eventId) ?? 0;
     const revenue = computeRevenue({ gross: transactionTotals?.totalPayAmount ?? 0, feePercent: eventRecord.platformFeePercent, withdrawn: withdrawnTotal });
 
+    // Reality shows with cycles: the votes counted so far in the current cycle.
+    const cycle = currentCycleFor(eventRecord);
+    const [cycleTotals] = cycle
+      ? await db
+          .select({ votes: sql<number>`coalesce(sum(${eventTransactions.votes}), 0)::int` })
+          .from(eventTransactions)
+          .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
+          .innerJoin(categories, eq(contestants.categoryId, categories.id))
+          .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true), inCycle(cycle)))
+      : [null];
+
     return {
+      eventType: eventRecord.eventType,
+      votingCycle: eventRecord.votingCycle,
+      currentCycle: cycle
+        ? { label: cycleLabel(eventRecord.votingCycle as any, cycle), endsAt: cycle.end.toISOString(), votes: cycleTotals?.votes ?? 0 }
+        : null,
       id: eventRecord.id,
       title: eventRecord.title,
       description: eventRecord.description,
@@ -464,7 +536,7 @@ export const createCategoryFn = createServerFn({ method: 'POST' })
     const admin: any = context?.user;
     try {
       const [ownedEvent] = await db
-        .select({ id: events.id })
+        .select({ id: events.id, eventType: events.eventType })
         .from(events)
         .where(
           admin.role === 'super'
@@ -473,6 +545,9 @@ export const createCategoryFn = createServerFn({ method: 'POST' })
         );
       if (!ownedEvent) {
         throw new Error("We couldn't find that event. It may have been removed, or you may not have access to it.");
+      }
+      if (!usesCategories(ownedEvent.eventType)) {
+        throw new Error('Beauty Pageants and Reality Shows have no categories. Change the event type to Dinner / Awards to use categories.');
       }
 
       return await db.insert(categories).values({
@@ -506,6 +581,8 @@ export const updateCategoryFn = createServerFn({ method: 'POST' })
           and(
             eq<any>(categories.id, data.id),
             eq(categories.eventId, events.id),
+            // The hidden category of a pageant / reality show is managed with the event.
+            eq(categories.isDefault, false),
             ...(admin.role === 'super' ? [] : [eq<any>(events.adminId, admin.id)]),
           ),
         )
@@ -530,7 +607,7 @@ export const deleteCategoryFn = createServerFn({ method: 'POST' })
       .select({ id: categories.id })
       .from(categories)
       .innerJoin(events, eq(categories.eventId, events.id))
-      .where(and(eq<any>(categories.id, categoryId), eventOwnerScope(admin)));
+      .where(and(eq<any>(categories.id, categoryId), eventOwnerScope(admin), eq(categories.isDefault, false)));
     if (!ownedCategory) {
       throw new Error("We couldn't find that category. It may have been removed, or you may not have access to it.");
     }
@@ -593,7 +670,7 @@ export const getContestantsFn = createServerFn({ method: 'GET' })
         .innerJoin(events, eq(categories.eventId, events.id))
         .where(queryCondition),
       db
-        .select({ name: categories.name })
+        .select({ name: categories.name, isDefault: categories.isDefault })
         .from(categories)
         .where(eq<any>(categories.eventId, eventId))
         .orderBy(asc(categories.name)),
@@ -604,6 +681,8 @@ export const getContestantsFn = createServerFn({ method: 'GET' })
 
     return {
       contestants: rows,
+      // False for pageants and reality shows (one hidden category): no filter or column.
+      withCategories: !categoryOptions.some((c: any) => c.isDefault),
       categoryNames: categoryOptions.map((c: any) => c.name),
       pagination: { totalCount, totalPages, currentPage: page, pageSize: limitValue },
     };
@@ -652,12 +731,13 @@ export const createContestantFn = createServerFn({ method: 'POST' })
         quality: 75,
       });
 
-      // The interaction code is system-generated (4 digits, globally unique) --
-      // retry on a collision rather than trusting client input. With only
-      // 9000 codes, collisions get likelier as nominees accumulate.
+      // The interaction code is the next 4-digit number in sequence (globally
+      // unique). Two saves at once can pick the same number: the loser of the
+      // unique-index race simply takes the next one.
       let lastError: any;
-      for (let attempt = 0; attempt < 40; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         try {
+          const [code] = allocateCodes(await loadSequentialCodes(db), 1);
           return await db.insert(contestants).values({
             categoryId: data.get("categoryId") as any,
             name: data.get("name") as string,
@@ -665,7 +745,7 @@ export const createContestantFn = createServerFn({ method: 'POST' })
             order: data.get("order") as any,
             phone,
             ...media,
-            code: generateContestantCode(),
+            code,
             ...(finalAvatarUrl && { imageUrl: finalAvatarUrl }),
           }).returning();
         } catch (error: any) {
@@ -996,6 +1076,10 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data: eventId }: any) => {
     const admin: any = context?.user;
 
+    // Reality shows with cycles: the feed shows the current cycle's votes.
+    const [scopedEvent] = await db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin)));
+    const cycle = scopedEvent ? currentCycleFor(scopedEvent) : null;
+
     const [
       [eventRecord],
       rawCategories,
@@ -1003,7 +1087,7 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
       [summaryTotals],
       rawRecentTransactions,
     ] = await Promise.all([
-      db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin))),
+      Promise.resolve([scopedEvent]),
       db.select().from(categories).where(eq<any>(categories.eventId, eventId)),
       db
         .select({
@@ -1013,7 +1097,7 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
           imageUrl: contestants.imageUrl,
           categoryId: contestants.categoryId,
           order: contestants.order,
-          voteCount: sql<number>`coalesce(sum(case when ${eventTransactions.payStatus} then ${eventTransactions.votes} else 0 end), 0)::int`,
+          voteCount: paidVotesIn(cycle),
         })
         .from(contestants)
         .innerJoin(categories, eq(contestants.categoryId, categories.id))
@@ -1030,7 +1114,7 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
         .from(eventTransactions)
         .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
         .innerJoin(categories, eq(contestants.categoryId, categories.id))
-        .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true))),
+        .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true), cycle ? inCycle(cycle) : undefined)),
       db
         .select({
           id: eventTransactions.id,
@@ -1089,7 +1173,9 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
       eventDetails: {
         title: eventRecord.title,
         unitPrice: eventRecord.unitPrice,
-        totalCategories: rawCategories.length,
+        totalCategories: rawCategories.filter((c) => !c.isDefault).length,
+        eventType: eventRecord.eventType,
+        cycleLabel: cycle ? cycleLabel(eventRecord.votingCycle as any, cycle) : null,
       },
       summary: {
         totalVotes: summaryTotals?.totalVotes ?? 0,
@@ -1099,7 +1185,7 @@ export const getEventTelemetryFn = createServerFn({ method: 'GET' })
       tallies: formattedTallies,
       auditLedger: rawRecentTransactions.map((log) => ({
         id: `tx_${log.id}`,
-        positionTitle: `${log.contestantName} (${log.categoryName})`,
+        positionTitle: usesCategories(eventRecord.eventType) ? `${log.contestantName} (${log.categoryName})` : log.contestantName,
         voterMask: maskPhone(log.payPhone),
         channel: log.channel,
         amount: log.payAmount,
@@ -1125,13 +1211,18 @@ export const getEventFinalResultsFn = createServerFn({ method: 'GET' })
     const eventId = data?.eventId ?? data;
     const admin: any = context?.user;
 
+    // Reality shows with cycles: results of one cycle (data.cycle = its index,
+    // default the current one) or of every vote (data.cycle = 'all').
+    const [scopedEvent] = await db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin)));
+    const { cycle, cycles } = scopedEvent ? resultsCycle(scopedEvent, data?.cycle) : { cycle: null, cycles: [] };
+
     const [
       [eventRecord],
       rawCategories,
       rawContestantTallies,
       [summaryTotals],
     ] = await Promise.all([
-      db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin))),
+      Promise.resolve([scopedEvent]),
       db.select().from(categories).where(eq<any>(categories.eventId, eventId)).orderBy(asc(categories.createdAt)),
       db
         .select({
@@ -1142,7 +1233,7 @@ export const getEventFinalResultsFn = createServerFn({ method: 'GET' })
           code: contestants.code,
           order: contestants.order,
           categoryId: contestants.categoryId,
-          voteCount: sql<number>`coalesce(sum(case when ${eventTransactions.payStatus} then ${eventTransactions.votes} else 0 end), 0)::int`,
+          voteCount: paidVotesIn(cycle),
         })
         .from(contestants)
         .innerJoin(categories, eq(contestants.categoryId, categories.id))
@@ -1158,7 +1249,7 @@ export const getEventFinalResultsFn = createServerFn({ method: 'GET' })
         .from(eventTransactions)
         .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
         .innerJoin(categories, eq(contestants.categoryId, categories.id))
-        .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true))),
+        .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true), cycle ? inCycle(cycle) : undefined)),
     ]);
 
     if (!eventRecord) {
@@ -1202,12 +1293,17 @@ export const getEventFinalResultsFn = createServerFn({ method: 'GET' })
         startAt: eventRecord.startAt ? eventRecord.startAt.toISOString() : null,
         endAt: eventRecord.endAt ? eventRecord.endAt.toISOString() : null,
         isActive: eventRecord.isActive,
+        eventType: eventRecord.eventType,
+        votingCycle: eventRecord.votingCycle,
       },
+      // The cycle these results cover (null: all votes), and every cycle so far.
+      cycle: cycle ? { index: cycle.index, label: cycleLabel(eventRecord.votingCycle as any, cycle) } : null,
+      cycles: cycles.map((w) => ({ index: w.index, label: cycleLabel(eventRecord.votingCycle as any, w) })),
       stats: {
         totalVotes: summaryTotals?.totalVotes ?? 0,
         totalTransactions: summaryTotals?.totalTransactions ?? 0,
         grossRevenue: summaryTotals?.totalAmount ?? 0,
-        totalCategories: rawCategories.length,
+        totalCategories: rawCategories.filter((c) => !c.isDefault).length,
         totalContestants: rawContestantTallies.length,
       },
       categories: categoryResults,
@@ -1223,13 +1319,16 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
     const { eventId } = data;
     const admin: any = context?.user;
     try {
+      // Same cycle choice as the results page (reality shows with cycles).
+      const [scopedEvent] = await db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin)));
+      const { cycle } = scopedEvent ? resultsCycle(scopedEvent, data?.cycle) : { cycle: null };
       const [
         [eventRecord],
         rawCategories,
         rawContestantTallies,
         rawRecentTransactions,
       ] = await Promise.all([
-        db.select().from(events).where(and(eq<any>(events.id, eventId), eventOwnerScope(admin))),
+        Promise.resolve([scopedEvent]),
         db.select().from(categories).where(eq<any>(categories.eventId, eventId)).orderBy(asc(categories.createdAt)),
         db
           .select({
@@ -1237,7 +1336,7 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
             name: contestants.name,
             categoryId: contestants.categoryId,
             order: contestants.order,
-            voteCount: sql<number>`coalesce(sum(case when ${eventTransactions.payStatus} then ${eventTransactions.votes} else 0 end), 0)::int`,
+            voteCount: paidVotesIn(cycle),
           })
           .from(contestants)
           .innerJoin(categories, eq(contestants.categoryId, categories.id))
@@ -1259,7 +1358,7 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
           .from(eventTransactions)
           .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
           .innerJoin(categories, eq(contestants.categoryId, categories.id))
-          .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true)))
+          .where(and(eq<any>(categories.eventId, eventId), eq(eventTransactions.payStatus, true), cycle ? inCycle(cycle) : undefined))
           .orderBy(desc(eventTransactions.createdAt)),
       ]);
 
@@ -1328,7 +1427,8 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
       const summaryHeaders = ['Event Metric Description', 'Value / Metric Tally'];
       const summaryRows = [
         { desc: 'Event Title', val: eventRecord.title },
-        { desc: 'Configured Categories Count', val: rawCategories.length },
+        ...(cycle ? [{ desc: 'Voting Cycle', val: cycleLabel(eventRecord.votingCycle as any, cycle) }] : []),
+        ...(usesCategories(eventRecord.eventType) ? [{ desc: 'Configured Categories Count', val: rawCategories.filter((c) => !c.isDefault).length }] : []),
         { desc: 'Enrolled Contestants Count', val: rawContestantTallies.length },
         { desc: 'Total Paid Votes', val: totalVotes },
         { desc: 'Gross Revenue Collected (GHS)', val: grossRevenue.toFixed(2) },
@@ -1378,7 +1478,7 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
       const ledgerRows = rawRecentTransactions.map((tx) => ({
         _type: 'DEFAULT',
         txId: `tx_${tx.id}`,
-        desc: `${tx.categoryName} (${tx.contestantName})`,
+        desc: usesCategories(eventRecord.eventType) ? `${tx.categoryName} (${tx.contestantName})` : tx.contestantName,
         mask: tx.payPhone ? `${tx.payPhone.slice(0, 4)}****${tx.payPhone.slice(-2)}` : 'unknown',
         channel: tx.channel,
         amount: tx.payAmount ?? 0,

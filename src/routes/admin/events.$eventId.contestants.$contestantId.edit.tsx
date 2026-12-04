@@ -13,13 +13,15 @@ export const Route = createFileRoute("/admin/events/$eventId/contestants/$contes
       getCategoriesFn({ data: { eventId, page: 1, pageSize: 500, searchQuery: "" } } as any),
     ]);
     const categories = (result?.categories ?? []).map((r: any) => ({ id: r.category.id, name: r.category.name }));
-    return { data, categories };
+    // Pageants and reality shows: no category to pick (their hidden one is used).
+    const withCategories = !(result?.categories ?? []).some((r: any) => r.category.isDefault);
+    return { data, categories, withCategories };
   },
   pendingComponent: () => <FormSkeleton />,
 });
 
 function EditContestant() {
   const { eventId } = Route.useParams();
-  const { data, categories }: any = Route.useLoaderData();
-  return <ContestantAdminForm data={{ data: data[0], categories, eventId }} />;
+  const { data, categories, withCategories }: any = Route.useLoaderData();
+  return <ContestantAdminForm data={{ data: data[0], categories, eventId, withCategories }} />;
 }

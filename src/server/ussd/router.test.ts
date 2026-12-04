@@ -14,7 +14,7 @@ describe('parseDialShortcut', () => {
   })
 })
 
-import { generateContestantCode, ussdDialFor } from '#/lib/utils'
+import { ussdDialFor } from '#/lib/utils'
 
 describe('ussdDialFor', () => {
   it('dials digit codes in full and letter codes by their last 4 digits', () => {
@@ -25,19 +25,9 @@ describe('ussdDialFor', () => {
     expect(parseDialShortcut(ussdDialFor('23445'))).toEqual(['1', '23445'])
     expect(parseDialShortcut(ussdDialFor('A3243'))).toEqual(['1', '3243'])
   })
+  it('dials 4-digit codes in full', () => {
+    expect(ussdDialFor('1004')).toBe('*928*330*1*1004#')
+    expect(parseDialShortcut(ussdDialFor('1004'))).toEqual(['1', '1004'])
+  })
 })
 
-describe('generateContestantCode', () => {
-  it('makes 4-digit codes between 1000 and 9999', () => {
-    for (let i = 0; i < 2000; i++) {
-      const code = generateContestantCode()
-      expect(code).toMatch(/^\d{4}$/)
-      expect(Number(code)).toBeGreaterThanOrEqual(1000)
-      expect(Number(code)).toBeLessThanOrEqual(9999)
-    }
-  })
-  it('dials new 4-digit codes in full', () => {
-    expect(ussdDialFor('3445')).toBe('*928*330*1*3445#')
-    expect(parseDialShortcut(ussdDialFor('3445'))).toEqual(['1', '3445'])
-  })
-})

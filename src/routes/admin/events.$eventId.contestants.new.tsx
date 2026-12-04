@@ -9,13 +9,15 @@ export const Route = createFileRoute("/admin/events/$eventId/contestants/new")({
     const eventId = params.eventId;
     const result: any = await getCategoriesFn({ data: { eventId, page: 1, pageSize: 500, searchQuery: "" } } as any);
     const categories = (result?.categories ?? []).map((r: any) => ({ id: r.category.id, name: r.category.name }));
-    return { categories };
+    // Pageants and reality shows: no category to pick (their hidden one is used).
+    const withCategories = !(result?.categories ?? []).some((r: any) => r.category.isDefault);
+    return { categories, withCategories };
   },
   pendingComponent: () => <FormSkeleton />,
 });
 
 function CreateContestant() {
   const { eventId } = Route.useParams();
-  const { categories }: any = Route.useLoaderData();
-  return <ContestantAdminForm data={{ data: null, categories, eventId }} />;
+  const { categories, withCategories }: any = Route.useLoaderData();
+  return <ContestantAdminForm data={{ data: null, categories, eventId, withCategories }} />;
 }

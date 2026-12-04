@@ -1,7 +1,9 @@
 import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, CalendarClock, Clock, Coins, FolderTree, Hash, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Clock, Coins, FolderTree, Hash, RotateCcw, User, Users } from "lucide-react";
+import NomineeGrid from "#/components/event/NomineeGrid";
+import { usesCategories } from "#/lib/event-types";
 import moment from "moment";
 import { PanelSkeleton } from "#/components/ui/skeleton";
 
@@ -31,6 +33,8 @@ function RouteComponent() {
   const { data: event }: any = useSuspenseQuery(eventQueryOptions(eventId));
   const rightNow = new Date();
   const status = getEventStatus(event, rightNow);
+  // Pageants and reality shows: nominees right here, no categories.
+  const withCategories = usesCategories(event.eventType);
 
   return (
     <div className="min-h-screen bg-[#0d1f36] text-white antialiased font-sans">
@@ -45,21 +49,12 @@ function RouteComponent() {
             </Link>
           </div>
 
-          {event.imageUrl && (
-            <div className="mb-6 rounded-3xl overflow-hidden border border-slate-600/20 relative h-48 md:h-64 lg:h-72 w-full">
-              <img
-                alt={event.title}
-                src={event.imageUrl}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#18181b] via-transparent to-transparent" />
-            </div>
-          )}
+          {/* The event banner isn't shown on this page. */}
 
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <h1
-                className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-4 leading-tight uppercase"
+                className="text-3xl md:text-5xl font-extrabold tracking-tight text-white mb-4 leading-tight capitalize"
                 style={{ fontFamily: "Inter, sans-serif" }}
               >
                 {event.title}
@@ -82,10 +77,23 @@ function RouteComponent() {
           </div>
 
           <div className="flex items-center gap-3 flex-wrap mt-6">
-            <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
-              <FolderTree className="w-3.5 h-3.5 text-purple-400" />
-              <span className="text-zinc-300">{event.categories.length} {event.categories.length === 1 ? "Category" : "Categories"}</span>
-            </span>
+            {withCategories ? (
+              <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
+                <FolderTree className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-zinc-300">{event.categories.length} {event.categories.length === 1 ? "Category" : "Categories"}</span>
+              </span>
+            ) : (
+              <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
+                <Users className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-zinc-300">{event.nominees.length} {event.nominees.length === 1 ? "Contestant" : "Contestants"}</span>
+              </span>
+            )}
+            {event.currentCycle && (
+              <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30" title="Vote counts start again each cycle">
+                <RotateCcw className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-zinc-300">{event.votingCycle === "monthly" ? "Monthly" : "Weekly"} voting · {event.currentCycle.label}</span>
+              </span>
+            )}
             {event.unitPrice != null && (
               <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
                 <Coins className="w-3.5 h-3.5 text-purple-400" />
@@ -106,7 +114,7 @@ function RouteComponent() {
             )}
           </div>
 
-          <div className="mt-8">
+          <div className={`mt-8 ${withCategories ? "" : "hidden"}`}>
             <Link
               to="/events/$eventId/categories"
               params={{ eventId: String(event.id) }}
@@ -118,6 +126,20 @@ function RouteComponent() {
           </div>
         </section>
 
+        {!withCategories ? (
+          <>
+            <div className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 flex items-center my-4">
+              <div className="flex-1 h-px bg-slate-700"></div>
+              <span className="mx-6 text-zinc-400 text-sm font-semibold uppercase tracking-wider">Contestants</span>
+              <div className="flex-1 h-px bg-slate-700"></div>
+            </div>
+            <NomineeGrid
+              nominees={event.nominees}
+              event={{ id: event.id, title: event.title, unitPrice: event.unitPrice }}
+              emptyText="No contestants have been added to this event yet."
+            />
+          </>
+        ) : (
         <section className="w-full max-w-7xl mx-auto px-4 sm:px-10 lg:px-12 pb-24 animate-in fade-in duration-500 delay-150 fill-mode-both">
           <div className="col-span-full flex items-center my-4">
             <div className="flex-1 h-px bg-slate-700"></div>
@@ -167,6 +189,7 @@ function RouteComponent() {
             </div>
           )}
         </section>
+        )}
       </main>
     </div>
   );

@@ -5,6 +5,7 @@ import { ChevronDown, Clock, LayoutGrid, Search, ArrowRight, CalendarDays, Image
 import moment from "moment";
 import { useEffect, useRef, useState } from "react";
 import { CardGridSkeleton } from "#/components/ui/skeleton";
+import { usesCategories } from "#/lib/event-types";
 
 const eventsQueryOptions = () => ({
   queryKey: ["events-page"],
@@ -175,7 +176,11 @@ function RouteComponent() {
                       <div className="flex items-center justify-between text-sm text-zinc-400 mb-6 gap-2">
                         <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
                           <LayoutGrid className="w-3.5 h-3.5 text-purple-400" />
-                          <span className="text-zinc-300">{event.categoriesCount} {event.categoriesCount === 1 ? "Category" : "Categories"}</span>
+                          <span className="text-zinc-300">
+                            {usesCategories(event.eventType)
+                              ? `${event.categoriesCount} ${event.categoriesCount === 1 ? "Category" : "Categories"}`
+                              : `${event.nomineesCount} ${event.nomineesCount === 1 ? "Contestant" : "Contestants"}`}
+                          </span>
                         </span>
                         {daysLeft !== null && (
                           <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
@@ -186,11 +191,11 @@ function RouteComponent() {
                       </div>
 
                       <Link
-                        to="/events/$eventId/categories"
+                        to={usesCategories(event.eventType) ? "/events/$eventId/categories" : "/events/$eventId"}
                         params={{ eventId: String(event.id) }}
                         className="w-full px-6 py-3 bg-[#E3F09B] hover:bg-[#c0ff14] text-[#131313] rounded-lg shadow-[5px_5px_10px_rgba(0,0,0,0.116)] transition-all duration-500 active:scale-[0.97] flex items-center justify-center gap-2 group text-sm font-bold"
                       >
-                        View Categories
+                        {usesCategories(event.eventType) ? "View Categories" : "View Contestants"}
                         <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                       </Link>
                     </div>
