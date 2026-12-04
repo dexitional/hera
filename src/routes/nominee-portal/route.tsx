@@ -59,7 +59,7 @@ function AccountMenu({ me }: { me: any }) {
         className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pl-1 pr-2.5 hover:bg-white/10"
       >
         {me.contestant.imageUrl ? (
-          <img src={me.contestant.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover" />
+          <img src={me.contestant.imageUrl} alt="" className="h-7 w-7 rounded-full object-cover object-top" />
         ) : (
           <span className="h-7 w-7 rounded-full bg-zinc-700" />
         )}

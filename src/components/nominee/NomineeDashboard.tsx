@@ -396,7 +396,7 @@ export function NomineeDashboard({ contestantId, aside }: { contestantId: string
                 <li key={r.id} className={`rounded-xl border p-2.5 ${r.isYou ? 'border-purple-400/40 bg-purple-500/10' : 'border-transparent'}`}>
                   <div className="flex items-center gap-3">
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-xs font-bold ${r.rank === 1 ? 'bg-amber-400/15 text-amber-300' : 'bg-white/5 text-zinc-400'}`}>{r.rank}</span>
-                    {r.imageUrl ? <img src={r.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-zinc-700" />}
+                    {r.imageUrl ? <img src={r.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover object-top" /> : <span className="h-9 w-9 shrink-0 rounded-lg bg-zinc-700" />}
                     <span className="min-w-0 flex-1 truncate text-sm text-zinc-200">
                       {r.name} {r.isYou && <span className="ml-1 rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase text-purple-200">You</span>}
                     </span>

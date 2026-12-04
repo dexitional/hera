@@ -63,6 +63,9 @@ function NomineeProfile() {
       if (media.introVideoFile) fd.append("introVideoFile", media.introVideoFile);
       else if (media.introVideoUrl !== undefined) fd.append("introVideoUrl", media.introVideoUrl);
       await updateNomineeProfileFn({ data: fd } as any);
+      // Reload the portal's data first: the layout's copy still says "profile
+      // not completed" (which hides the tabs) and has the old name and photo.
+      await router.invalidate();
       await router.navigate({ to: "/nominee-portal", search: { code: undefined } });
     } catch (err: any) {
       setError(err?.message || "Couldn't save your profile. Please try again.");
@@ -98,7 +101,7 @@ function NomineeProfile() {
               className="group relative h-24 w-24 shrink-0 overflow-hidden rounded-2xl border border-dashed border-zinc-600 bg-[#0a192a]/60 focus:outline-none focus:ring-2 focus:ring-purple-500"
               aria-label={preview ? "Change your photo" : "Add your photo"}
             >
-              {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <Camera className="m-auto h-7 w-7 text-zinc-500" />}
+              {preview ? <img src={preview} alt="" className="h-full w-full object-cover object-top" /> : <Camera className="m-auto h-7 w-7 text-zinc-500" />}
               <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100">
                 {preview ? "Change" : "Add photo"}
               </span>
@@ -156,7 +159,7 @@ function NomineeProfile() {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Live preview</p>
           <div className={`${PANEL} overflow-hidden`}>
             <div className="relative aspect-[4/5] bg-black/30">
-              {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-sm text-zinc-500">Add a photo</div>}
+              {preview ? <img src={preview} alt="" className="h-full w-full object-cover object-top" /> : <div className="flex h-full items-center justify-center text-sm text-zinc-500">Add a photo</div>}
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent p-4 pt-16">
                 <span className="rounded-full bg-purple-500/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-100">{me.category.name}</span>
                 <p className="mt-2 break-words text-xl font-extrabold leading-tight text-white">{name || "Your name"}</p>

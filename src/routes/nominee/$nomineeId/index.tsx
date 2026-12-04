@@ -110,8 +110,8 @@ function RouteComponent() {
                     column beside it (the photo fills it, uncropped, on a blurred
                     backdrop of itself); stacked on phones it keeps its own shape, capped at 42% of the screen height. */}
                 <div className="relative min-h-[200px] sm:min-h-[320px]! rounded-3xl overflow-hidden bg-slate-800/40 animate-in fade-in slide-in-from-left-4 duration-500 delay-100 fill-mode-both">
-                  {/* Background: the nominee's flyer, else the event logo, else a blur of the photo. */}
-                  <NomineeBackdrop flyerUrl={nominee.flyerUrl} eventImageUrl={nominee.event.imageUrl} blurred />
+                  {/* Background: the nominee's flyer, else the event logo, behind frosted glass (else a blur of the photo). */}
+                  <NomineeBackdrop flyerUrl={nominee.flyerUrl} eventImageUrl={nominee.event.imageUrl} glass />
                   {nominee.imageUrl ? (
                     <>
                       {!(nominee.flyerUrl || nominee.event.imageUrl) && (

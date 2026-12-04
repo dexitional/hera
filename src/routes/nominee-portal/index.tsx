@@ -118,7 +118,7 @@ function Overview({ me }: { me: any }) {
         <div className="relative grid gap-6 p-6 sm:p-8 lg:grid-cols-[auto_1fr_auto] lg:items-center">
           <div className="relative w-fit self-start">
             <div className={`w-fit rounded-[22px] p-[3px] ${status.live ? "bg-gradient-to-br from-emerald-300 via-purple-400 to-sky-400" : "bg-white/15"}`}>
-              <img src={me.contestant.imageUrl} alt="" className="h-28 w-28 rounded-[19px] object-cover sm:h-32 sm:w-32" />
+              <img src={me.contestant.imageUrl} alt="" className="h-28 w-28 rounded-[19px] object-cover object-top sm:h-32 sm:w-32" />
             </div>
             {status.live && (
               <span className="absolute -bottom-2 left-1/2 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border border-emerald-400/40 bg-[#0d2a22] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
