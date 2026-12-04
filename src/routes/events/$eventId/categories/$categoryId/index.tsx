@@ -76,6 +76,7 @@ function RouteComponent() {
           nominees={category.contestants.map((c: any) => ({ ...c, categoryId: category.id, categoryName: category.name }))}
           event={{ id: category.event.id, title: category.event.title, unitPrice: category.event.unitPrice, imageUrl: category.event.imageUrl }}
           emptyText="There are no nominees in this category at the moment."
+          backdrop
         />
       </main>
     </div>

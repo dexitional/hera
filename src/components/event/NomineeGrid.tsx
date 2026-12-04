@@ -25,10 +25,13 @@ export default function NomineeGrid({
   nominees,
   event,
   emptyText = 'There are no nominees here at the moment.',
+  backdrop = false,
 }: {
   nominees: GridNominee[]
   event: { id: string; title: string; unitPrice: number | null; imageUrl?: string | null }
   emptyText?: string
+  /** Show the flyer / event logo behind each (uncropped) photo; off = photo fills the frame. */
+  backdrop?: boolean
 }) {
   const modal = useModalPageState()
 
@@ -81,20 +84,20 @@ export default function NomineeGrid({
                 >
                   <div className="relative h-72 w-full overflow-hidden bg-slate-800/40">
                     {/* Background: the nominee's flyer, else the event logo; the photo sits on top, whole. */}
-                    <NomineeBackdrop flyerUrl={contestant.flyerUrl} eventImageUrl={event.imageUrl} />
+                    {backdrop && <NomineeBackdrop flyerUrl={contestant.flyerUrl} eventImageUrl={event.imageUrl} />}
                     {contestant.imageUrl ? (
                       <div className="relative w-full h-full">
                         <img
                           alt={contestant.name}
                           loading="lazy"
                           decoding="async"
-                          className={`w-full h-full transition-opacity duration-300 opacity-100 ${contestant.flyerUrl || event.imageUrl ? "object-contain" : "object-cover object-[center_20%]"}`}
+                          className={`w-full h-full transition-opacity duration-300 opacity-100 ${backdrop && (contestant.flyerUrl || event.imageUrl) ? "object-contain" : "object-cover object-[center_20%]"}`}
                           src={contestant.imageUrl}
                         />
                       </div>
                     ) : (
                       <div className="relative w-full h-full flex items-center justify-center">
-                        <User className="w-16 h-16 text-zinc-400" />
+                        <User className={`w-16 h-16 ${backdrop ? "text-zinc-400" : "text-zinc-600"}`} />
                       </div>
                     )}
                     <div className="absolute inset-0 bg-linear-to-t from-black/40 to-transparent"></div>
