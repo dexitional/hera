@@ -2,10 +2,10 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import {
   ArrowLeft, ShieldCheck, Ban, ToggleLeft, ToggleRight,
-  Save, Calendar, Mail, User as UserIcon, ArrowUpRight, Plus, KeyRound, Eye, EyeOff, Send, Wand2, History
+  Save, Calendar, Mail, User as UserIcon, ArrowUpRight, Plus, KeyRound, Eye, EyeOff, Send, Wand2, History, Crown, ShieldMinus
 } from "lucide-react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { getUserByIdFn, getUserElectionsFn, getUserEventsFn, sendPasswordResetLinkFn, setUserPasswordFn, updateElectionAdminSettingsFn } from "#/server/tenant-admin-users";
+import { getUserByIdFn, getUserElectionsFn, getUserEventsFn, sendPasswordResetLinkFn, setUserPasswordFn, setUserRoleFn, updateElectionAdminSettingsFn } from "#/server/tenant-admin-users";
 import { FormSkeleton } from "#/components/ui/skeleton";
 import { getUserAccountInsightsFn } from "#/server/activity-admin";
 import { ActivityLog } from "#/components/admin/ActivityLog";
@@ -236,6 +236,78 @@ function AccountTimeline({ userId }: { userId: string }) {
   );
 }
 
+/** Super admin: promote this account to super admin, or take it away. */
+function RolePanel({ user, isSelf }: { user: any; isSelf: boolean }) {
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const isSuper = user.role === "super";
+  const nextRole = isSuper ? "user" : "super";
+  const mutation = useMutation({
+    mutationFn: () => setUserRoleFn({ data: { userId: user.id, role: nextRole } } as any),
+    onSuccess: () => {
+      setConfirming(false);
+      for (const key of ["super-admin-user", "super-admin-users", "activity-log", "super-admin-user-insights"]) queryClient.invalidateQueries({ queryKey: [key] });
+    },
+  });
+  const done: any = mutation.data;
+
+  return (
+    <div className="bg-[#0a192a]/50 border border-zinc-800 rounded-xl p-5 space-y-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-bold text-white flex items-center gap-2">
+            <Crown className="w-4 h-4 text-purple-400" /> Role: {isSuper ? "Super admin" : "Tenant admin"}
+          </h2>
+          <p className="text-xs text-zinc-400 mt-1">
+            {isSuper
+              ? "Can manage every organisation's elections and events, all user accounts, revenue, content and platform settings."
+              : "Can manage only their own elections and events."}
+          </p>
+        </div>
+        {isSelf ? (
+          <p className="text-xs text-zinc-500 sm:text-right">Your own role can only be changed by another super admin.</p>
+        ) : !confirming ? (
+          <button
+            type="button"
+            onClick={() => { mutation.reset(); setConfirming(true); }}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold ${isSuper ? "border border-red-700/60 text-red-300 hover:bg-red-950/40" : "bg-purple-600 text-white hover:bg-purple-500"}`}
+          >
+            {isSuper ? <ShieldMinus className="w-3.5 h-3.5" /> : <Crown className="w-3.5 h-3.5" />}
+            {isSuper ? "Remove super admin" : "Make super admin"}
+          </button>
+        ) : null}
+      </div>
+
+      {confirming && !isSelf && (
+        <div className={`rounded-lg border p-3 text-xs space-y-3 ${isSuper ? "border-red-900/40 bg-red-950/20 text-red-200" : "border-purple-900/40 bg-purple-950/20 text-purple-200"}`}>
+          <p>
+            {isSuper
+              ? <>Make <b>{user.name}</b> a tenant admin? They lose access to other organisations, users, revenue and settings, and are signed out of every device now.</>
+              : <>Make <b>{user.name}</b> a super admin? They get full control of the platform: every organisation's elections and events, all user accounts, revenue and settings. It applies the next time they sign in, or within 5 minutes.</>}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" onClick={() => setConfirming(false)} className="rounded-md px-3 py-1.5 font-medium text-zinc-300 hover:text-white">Cancel</button>
+            <button
+              type="button"
+              disabled={mutation.isPending}
+              onClick={() => mutation.mutate()}
+              className={`rounded-md px-3 py-1.5 font-semibold text-white disabled:opacity-50 ${isSuper ? "bg-red-600 hover:bg-red-500" : "bg-purple-600 hover:bg-purple-500"}`}
+            >
+              {mutation.isPending ? "Saving..." : isSuper ? "Yes, remove super admin" : "Yes, make super admin"}
+            </button>
+          </div>
+        </div>
+      )}
+      {mutation.isError && <p role="alert" className="text-xs text-rose-400">{(mutation.error as Error).message}</p>}
+      {done?.changed && (
+        <p className="text-xs text-emerald-400">
+          {done.role === "super" ? `${user.name} is now a super admin.` : `${user.name} is now a tenant admin${done.signedOut ? " and was signed out everywhere" : ""}.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // 16-character password from an unambiguous alphabet, via the browser's CSPRNG.
 function generatePassword(length = 16): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*?";
@@ -383,6 +455,8 @@ function UserWorkspacePage() {
           )}
         </div>
       </div>
+
+      <RolePanel user={user} isSelf={currentUser?.id === user.id} />
 
       <AccountTimeline userId={user.id} />
 

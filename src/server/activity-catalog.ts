@@ -72,6 +72,12 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
     action: 'event.active', category: 'events', target: 'event', id: by('eventId'),
     text: ({ t, data }) => `${on(field(data, 'isActive')) ? 'Activated' : 'Deactivated'} event${t}`,
   },
+  transferEventFn: {
+    action: 'event.transfer', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, result }) =>
+      `Transferred event${t}${result?.from ? ` from "${result.from.label}"` : ''} to "${result?.to?.label ?? '?'}"${result?.payoutCleared ? ' and cleared its payout account' : ''}`,
+    meta: (_d, r) => ({ fromUserId: r?.from?.id, toUserId: r?.to?.id }),
+  },
   deleteEventFn: { action: 'event.delete', category: 'events', target: 'event', text: ({ t }) => `Deleted event${t}` },
   resetEventFn: {
     action: 'event.reset', category: 'events', target: 'event', id: by('eventId'),
@@ -173,6 +179,13 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
   setUserPasswordFn: {
     action: 'user.set_password', category: 'users', target: 'user', id: by('userId'),
     text: ({ t, data }) => `Set a new password for${t}${field(data, 'signOutEverywhere') === false ? '' : ' and signed them out everywhere'}`,
+  },
+  setUserRoleFn: {
+    action: 'user.set_role', category: 'users', target: 'user', id: by('userId'),
+    text: ({ t, data, result }) =>
+      result?.changed === false ? `Left the role of${t} unchanged`
+      : field(data, 'role') === 'super' ? `Made${t} a super admin`
+      : `Removed super admin from${t} (now a tenant admin${result?.signedOut ? ', signed out everywhere' : ''})`,
   },
   sendPasswordResetLinkFn: { action: 'user.reset_link', category: 'users', target: 'user', id: by('userId'), text: ({ t }) => `Emailed a password reset link to${t}` },
   updateElectionAdminSettingsFn: {

@@ -85,11 +85,11 @@ function EventsDirectory() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-col items-stretch gap-3 shrink-0 sm:flex-row sm:items-center">
             {isSuperAdmin && <ScopeToggle value={scope} onChange={setScope} />}
             <Link
               to="/admin/events/new"
-              className="flex items-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-xs px-3.5 py-2 rounded-lg font-medium shadow-md transition-all"
+              className="flex items-center justify-center gap-2 bg-purple-600 hover:bg-purple-500 text-white text-xs px-3.5 py-2.5 sm:py-2 rounded-lg font-medium shadow-md transition-all"
             >
               <Plus className="w-4 h-4" />
               <span>Create Voting Event</span>

@@ -51,3 +51,20 @@ describe('activity catalog', () => {
     for (const name of ['previewNomineeImportFn', 'adminListPostsFn', 'uploadBlogImageFn', 'getEventsFn']) expect(entry(name)).toBeUndefined()
   })
 })
+
+describe('transfers and roles', () => {
+  it('describes an event transfer and keeps both owners for their timelines', () => {
+    const e = SERVER_FN_ACTIVITIES.transferEventFn
+    const result = { from: { id: 'u1', label: 'Ama (a@x.com)' }, to: { id: 'u2', label: 'Kofi (k@x.com)' }, payoutCleared: true }
+    expect(describeCall(e, { eventId: 'e1', toUserId: 'u2' }, result, 'Miss Ghana'))
+      .toBe('Transferred event "Miss Ghana" from "Ama (a@x.com)" to "Kofi (k@x.com)" and cleared its payout account')
+    expect(e.meta?.({}, result)).toEqual({ fromUserId: 'u1', toUserId: 'u2' })
+    expect(targetIdFor(e, { eventId: 'e1', toUserId: 'u2' }, result)).toBe('e1')
+  })
+  it('describes role changes', () => {
+    const e = SERVER_FN_ACTIVITIES.setUserRoleFn
+    expect(describeCall(e, { role: 'super' }, { changed: true }, 'Kofi (k@x.com)')).toBe('Made "Kofi (k@x.com)" a super admin')
+    expect(describeCall(e, { role: 'user' }, { changed: true, signedOut: true }, 'Kofi (k@x.com)'))
+      .toBe('Removed super admin from "Kofi (k@x.com)" (now a tenant admin, signed out everywhere)')
+  })
+})
