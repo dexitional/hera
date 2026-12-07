@@ -87,16 +87,3 @@ export const ajVoterLookup = (aj as any).withRule([
   }),
 ]);
 
-// Used once per SSR page request by pageShieldMiddleware (src/start.ts) to
-// turn away blocked bots / attack traffic with a plain 403 before any
-// rendering happens. No rate limit here: page views are not metered, the
-// server functions the page calls still are (via aj / ajVoter).
-export const ajPage = arcjet({
-  key: process.env.ARCJET_KEY,
-  characteristics: ["ip.src"],
-  proxies: [cloudflare()],
-  rules: [
-    shield({ mode }),
-    detectBot({ mode, allow: allowedBots }),
-  ],
-} as any);
