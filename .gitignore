@@ -20,3 +20,5 @@ todos.json
 /backups
 .output.next
 .output.prev
+.output.failed
+.output.bad

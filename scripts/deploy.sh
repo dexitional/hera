@@ -21,3 +21,24 @@ if [ -d .output ]; then mv .output .output.prev; fi
 mv .output.next .output
 
 pm2 reload ecosystem.config.cjs --update-env
+
+# Health check: PM2 reports workers "online" as soon as they start, even if
+# none of them ends up accepting connections on the port. Poll the app
+# directly and roll back automatically if it doesn't answer.
+# Wait past kill_timeout (10s) first so the old workers are gone and only
+# the new build can answer.
+sleep 12
+for _ in $(seq 1 20); do
+  if curl -fs -o /dev/null -m 5 http://127.0.0.1:5005/manifest.json; then
+    echo "deploy OK: app is answering on :5005"
+    exit 0
+  fi
+  sleep 3
+done
+
+echo "app not answering on :5005 after reload -- rolling back to .output.prev" >&2
+rm -rf .output.failed
+mv .output .output.failed
+mv .output.prev .output
+pm2 reload ecosystem.config.cjs --update-env
+exit 1
