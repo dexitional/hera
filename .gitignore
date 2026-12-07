@@ -18,3 +18,5 @@ todos.json
 *.sql.gz
 *.dump
 /backups
+.output.next
+.output.prev

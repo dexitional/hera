@@ -7,6 +7,13 @@ import arcjet, { cloudflare, detectBot, shield, tokenBucket } from "@arcjet/node
 // DRY_RUN still evaluates and logs every rule, it just never blocks.
 const mode = import.meta.env.DEV ? "DRY_RUN" : "LIVE";
 
+// Every detected bot is denied except these categories (search engine
+// crawlers -- verified by IP, so a spoofed "Googlebot" is still denied -- and
+// link-preview fetchers like WhatsApp/Facebook/Slack, so shared links unfurl).
+// `allow` and `deny` are mutually exclusive in Arcjet; there is no `block`
+// option (an earlier `block: ["AUTOMATED"]` was silently ignored).
+const allowedBots: any[] = ["CATEGORY:SEARCH_ENGINE", "CATEGORY:PREVIEW"];
+
 export const aj = arcjet({
   key: process.env.ARCJET_KEY,
   characteristics: ["ip.src"], // Track rate limits by IP address
@@ -23,11 +30,7 @@ export const aj = arcjet({
     // Protect against common web attacks (SQL injection, XSS)
     shield({ mode }),
     // Block bad bots, allow legitimate search engines
-    detectBot({
-        mode,
-        block: ["AUTOMATED"],
-        allow: ["CATEGORY:SEARCH_ENGINE", "CATEGORY:PREVIEW"]
-    } as any),
+    detectBot({ mode, allow: allowedBots }),
      // Enforce a rate limit of 60 requests per minute. arcjetMiddleware wraps
     // almost every createServerFn call in the app (loaders and mutations,
     // admin and public), all sharing this one IP-keyed bucket, so it needs
@@ -59,11 +62,7 @@ export const ajVoter = arcjet({
   proxies: [cloudflare()],
   rules: [
     shield({ mode }),
-    detectBot({
-        mode,
-        block: ["AUTOMATED"],
-        allow: ["CATEGORY:SEARCH_ENGINE", "CATEGORY:PREVIEW"]
-    } as any),
+    detectBot({ mode, allow: allowedBots }),
     tokenBucket({
       mode,
       refillRate: voterRatePerMin,
@@ -87,3 +86,17 @@ export const ajVoterLookup = (aj as any).withRule([
     capacity: 10,
   }),
 ]);
+
+// Used once per SSR page request by pageShieldMiddleware (src/start.ts) to
+// turn away blocked bots / attack traffic with a plain 403 before any
+// rendering happens. No rate limit here: page views are not metered, the
+// server functions the page calls still are (via aj / ajVoter).
+export const ajPage = arcjet({
+  key: process.env.ARCJET_KEY,
+  characteristics: ["ip.src"],
+  proxies: [cloudflare()],
+  rules: [
+    shield({ mode }),
+    detectBot({ mode, allow: allowedBots }),
+  ],
+} as any);

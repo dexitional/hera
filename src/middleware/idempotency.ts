@@ -1,7 +1,8 @@
 import Redis from 'ioredis';
+import { logRedisErrors } from '#/server/redis-fast';
 
 // Connects directly to your local VPS Redis instance
-const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+const redis = logRedisErrors(new Redis(process.env.REDIS_URL || 'redis://localhost:6379'), 'USSD vote idempotency lock');
 
 interface GuardResult {
   isAllowed: boolean;

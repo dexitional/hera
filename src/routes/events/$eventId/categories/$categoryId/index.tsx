@@ -1,3 +1,4 @@
+import { ensurePublicData } from '#/lib/public-loader'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import NomineeGrid from '#/components/event/NomineeGrid';
 import { getPublicCategoryFn } from "#/server/tenant-events";
@@ -17,7 +18,7 @@ export const Route = createFileRoute(
   component: RouteComponent,
   loader: async ({ context, params }: any) => {
     const categoryId = params.categoryId;
-    return await context.queryClient.ensureQueryData(categoryQueryOptions(categoryId));
+    return await ensurePublicData(context.queryClient, categoryQueryOptions(categoryId));
   },
   pendingComponent: () => <PanelSkeleton />,
 })

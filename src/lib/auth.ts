@@ -122,6 +122,15 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
   },
   advanced: {
+    // nginx sets X-Real-IP to the visitor's address (restored from Cloudflare
+    // by real_ip, see /etc/nginx/snippets/cloudflare.conf) and overwrites any
+    // client-sent value; Node's port is firewalled to loopback. The default,
+    // X-Forwarded-For, arrives as a two-entry chain that Better Auth refuses
+    // to trust, which put every visitor in ONE shared sign-in rate-limit
+    // bucket ("Rate limiting could not determine a client IP").
+    ipAddress: {
+      ipAddressHeaders: ["x-real-ip"],
+    },
     cookieOptions: {
       // "lax" (was "none"): admin pages and the API share one site (including
       // *.heravote.com subdomains, which count as same-site), and the Google

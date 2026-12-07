@@ -55,6 +55,9 @@ export default defineConfig({
     devtools(),
     nitro({
       preset: 'node-server',
+      // scripts/deploy.sh builds into a side directory and swaps it in, so
+      // the running server never sees a half-written .output.
+      output: { dir: process.env.BUILD_OUTPUT_DIR || '.output' },
       features: {
         websocket: true,
       },

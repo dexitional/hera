@@ -1,3 +1,4 @@
+import { ensurePublicData } from '#/lib/public-loader'
 import PayMode from '#/components/PayMode'
 import ShareMenu from '#/components/ShareMenu'
 import { Dialog, DialogTrigger } from '#/components/ui/dialog'
@@ -18,7 +19,7 @@ export const Route = createFileRoute('/nominee/$nomineeId/')({
   component: RouteComponent,
   loader: async ({ context, params }: any) => {
     const nomineeId = params.nomineeId;
-    return await context.queryClient.ensureQueryData(nomineeQueryOptions(nomineeId));
+    return await ensurePublicData(context.queryClient, nomineeQueryOptions(nomineeId));
   },
 })
 

@@ -19,6 +19,9 @@ import { paystackPayerContact } from './paystack-payer';
 import { inCycle, loadSequentialCodes, paidVotesIn, resultsCycle, syncEventStructure } from './event-structure';
 import { asEventType, asVotingCycle, currentCycleFor, cycleLabel, usesCategories } from '#/lib/event-types';
 
+const isUuid = (v: unknown) =>
+  typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
 // ==========================================
 // EVENTS FUNCTIONS
 // ==========================================
@@ -53,6 +56,11 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
 export const getPublicEventFn = createServerFn({ method: 'GET' })
   .middleware([arcjetMiddleware])
   .handler(async ({ data: eventId }: any) => {
+    // A malformed id (old/mangled link) would otherwise fail the uuid cast in
+    // Postgres and surface as a generic 500 instead of "not available".
+    if (!isUuid(eventId)) {
+      throw new Error("This event isn't available right now. It may have ended or not be open for voting yet.");
+    }
     const [eventRecord] = await db
       .select()
       .from(events)
@@ -122,6 +130,9 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
 export const getPublicCategoryFn = createServerFn({ method: 'GET' })
   .middleware([arcjetMiddleware])
   .handler(async ({ data: categoryId }: any) => {
+    if (!isUuid(categoryId)) {
+      throw new Error("This category isn't available right now. Its event may have ended or not be open for voting yet.");
+    }
     const [row] = await db
       .select({ category: categories, event: events })
       .from(categories)
