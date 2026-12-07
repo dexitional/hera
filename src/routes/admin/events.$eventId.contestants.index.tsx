@@ -4,7 +4,7 @@ import {
   UserPlus, Search, Edit2, Trash2,
   Award, Filter, User, ChevronDown,
   ArrowLeft,
-  Hash, KeyRound, FileSpreadsheet, WandSparkles,
+  Hash, KeyRound, FileSpreadsheet, WandSparkles, Phone,
 } from "lucide-react";
 import { NomineeInviteDialog, type InviteTarget } from "#/components/admin/NomineeInviteDialog";
 import { NomineeImportDialog } from "#/components/admin/NomineeImportDialog";
@@ -240,6 +240,16 @@ function ContestantsDirectory() {
                         <div className="flex flex-col">
                           <span className="font-semibold text-white tracking-wide">{contestant.name}</span>
                           <span className="text-[11px] text-zinc-500 mt-0.5 line-clamp-1 max-w-xs">{contestant.tagline}</span>
+                          {contestant.phone && (
+                            <a
+                              href={`tel:${contestant.phone}`}
+                              title={`Call ${contestant.name}`}
+                              className="mt-0.5 inline-flex w-fit items-center gap-1 font-mono text-[11px] text-zinc-400 hover:text-purple-300 transition-colors"
+                            >
+                              <Phone className="w-3 h-3 shrink-0" />
+                              {contestant.phone}
+                            </a>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -266,6 +276,7 @@ function ContestantsDirectory() {
                     </td>
 
                     <td className="px-6 py-4 align-middle">
+                      <div className="flex flex-col items-start gap-1">
                       {contestant.activatedAt ? (
                         <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/20 border border-emerald-900/30 px-2 py-0.5 rounded-full">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" /> Active
@@ -277,6 +288,17 @@ function ContestantsDirectory() {
                       ) : (
                         <span className="text-[11px] text-zinc-500">{contestant.phone ? "Not invited" : "No phone"}</span>
                       )}
+                      {contestant.phone && (
+                        <a
+                          href={`tel:${contestant.phone}`}
+                          title={`Call ${contestant.name}`}
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400 hover:text-purple-300 transition-colors"
+                        >
+                          <Phone className="w-3 h-3 shrink-0" />
+                          {contestant.phone}
+                        </a>
+                      )}
+                      </div>
                     </td>
 
                     <td className="px-6 py-4 align-middle text-right">
