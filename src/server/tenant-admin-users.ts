@@ -269,3 +269,39 @@ export const sendPasswordResetLinkFn = createServerFn({ method: 'POST' })
     console.info(`[ADMIN] ${admin.email} emailed a password reset link to user ${userId}`);
     return { ok: true, email: target.email };
   });
+
+// ---------------------------------------------------------------------------
+// Roles: make an account a super admin, or take super admin away (back to a
+// tenant admin). Not on your own account, so nobody locks themselves out and
+// there is always at least one super admin left.
+// ---------------------------------------------------------------------------
+
+const ROLES = ['user', 'super'] as const;
+
+export const setUserRoleFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware, authMiddleware])
+  .handler(async ({ context, data }: any) => {
+    const admin = assertSuperAdmin(context);
+    const userId = String(data?.userId ?? '');
+    const role = String(data?.role ?? '');
+    if (!(ROLES as readonly string[]).includes(role)) throw new Error('Choose super admin or tenant admin.');
+    if (userId === admin.id) throw new Error("You can't change your own role. Ask another super admin.");
+
+    const [target] = await db.select({ id: user.id, name: user.name, role: user.role, banned: user.banned }).from(user).where(eq(user.id, userId));
+    if (!target) throw new Error("We couldn't find that account. It may have been deleted.");
+    if (target.role === role) return { ok: true, role, changed: false, signedOut: false };
+    if (role === 'super' && target.banned) throw new Error(`${target.name}'s account is disabled. Re-enable it first.`);
+
+    const headers = getRequestHeaders();
+    const adminApi = auth.api as any; // admin-plugin endpoints, see setUserPasswordFn
+    const demoted = target.role === 'super';
+    try {
+      await adminApi.setRole({ body: { userId, role }, headers });
+      // Sessions cache the role for a few minutes; signing a removed super
+      // admin out everywhere makes the change take effect right away.
+      if (demoted) await adminApi.revokeUserSessions({ body: { userId }, headers });
+    } catch (err: any) {
+      throw new Error(err?.body?.message || err?.message || 'Could not change the role.');
+    }
+    return { ok: true, role, changed: true, signedOut: demoted };
+  });

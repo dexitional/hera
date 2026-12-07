@@ -5,6 +5,7 @@ import {
   ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw,
 } from "lucide-react";
 import { EventResetDialog } from "#/components/admin/EventResetDialog";
+import { EventOwnerPanel } from "#/components/admin/EventOwnerPanel";
 import { exportEventResultsToExcelFn, getEventOverviewFn, updateEventActiveStateFn } from "#/server/tenant-events";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -412,6 +413,8 @@ function ManageEventConsole() {
       </div>
 
       {/* Super admins only: wipe chosen parts of the event. */}
+      {isSuperAdmin && <EventOwnerPanel eventId={String(event.id)} eventTitle={event.title} />}
+
       {isSuperAdmin && (
         <div className="flex flex-col gap-4 rounded-xl border border-red-900/40 bg-red-950/10 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>

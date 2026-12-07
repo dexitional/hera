@@ -35,9 +35,14 @@ const columns = {
   userAgent: activityLogs.userAgent,
 }
 
-// A user's activity: what they did, plus what was done to their account.
+// A user's activity: what they did, what was done to their account, and
+// events transferred to or from them.
 const aboutUser = (userId: string) =>
-  or(eq(activityLogs.userId, userId), and(eq(activityLogs.targetType, 'user'), eq(activityLogs.targetId, userId)))!
+  or(
+    eq(activityLogs.userId, userId),
+    and(eq(activityLogs.targetType, 'user'), eq(activityLogs.targetId, userId)),
+    and(eq(activityLogs.action, 'event.transfer'), or(sql`${activityLogs.meta}->>'toUserId' = ${userId}`, sql`${activityLogs.meta}->>'fromUserId' = ${userId}`)),
+  )!
 
 function whereFor(f: ActivityFilters): SQL | undefined {
   const conds: SQL[] = []
