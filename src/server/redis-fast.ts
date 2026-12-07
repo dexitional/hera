@@ -16,14 +16,25 @@ export const fastRedis = new Redis(process.env.REDIS_URL || 'redis://127.0.0.1:6
   maxRetriesPerRequest: 1,
 });
 
-let lastErrorLog = 0;
-fastRedis.on('error', (err) => {
-  const now = Date.now();
-  if (now - lastErrorLog > 60_000) {
-    lastErrorLog = now;
-    console.error('[REDIS] unavailable (lockout, tally cache and broadcast progress degraded):', err?.message);
-  }
-});
+/**
+ * Logs a client's connection errors at most once a minute. Every ioredis
+ * client needs an 'error' listener: without one, ioredis prints
+ * "[ioredis] Unhandled error event" with a stack trace on every reconnect
+ * attempt while Redis is down (e.g. during a Redis restart).
+ */
+export function logRedisErrors(client: Redis, label: string) {
+  let lastErrorLog = 0;
+  client.on('error', (err) => {
+    const now = Date.now();
+    if (now - lastErrorLog > 60_000) {
+      lastErrorLog = now;
+      console.error(`[REDIS] unavailable (${label}):`, err?.message);
+    }
+  });
+  return client;
+}
+
+logRedisErrors(fastRedis, 'lockout, tally cache and broadcast progress degraded');
 
 /**
  * Waits (briefly) for the fail-fast client to be connected. Without this, a

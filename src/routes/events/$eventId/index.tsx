@@ -1,3 +1,4 @@
+import { ensurePublicData } from '#/lib/public-loader'
 import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -16,7 +17,7 @@ export const Route = createFileRoute("/events/$eventId/")({
   component: RouteComponent,
   loader: async ({ context, params }: any) => {
     const eventId = params.eventId;
-    return await context.queryClient.ensureQueryData(eventQueryOptions(eventId));
+    return await ensurePublicData(context.queryClient, eventQueryOptions(eventId));
   },
   pendingComponent: () => <PanelSkeleton />,
 });

@@ -1,4 +1,5 @@
 import Redis from 'ioredis';
+import { logRedisErrors } from '#/server/redis-fast';
 
 // Server-side USSD session memory. We cannot rely on the gateway's `text` field
 // accumulating cleanly across steps -- Arkesel's actual behavior here has proven
@@ -7,7 +8,7 @@ import Redis from 'ioredis';
 // simulator). Tracking exactly what step each sessionId is on ourselves removes
 // that dependency entirely: each request only needs to supply *this step's* input,
 // and we already know what to do with it.
-const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379');
+const redis = logRedisErrors(new Redis(process.env.REDIS_URL || 'redis://localhost:6379'), 'USSD session store');
 
 // USSD sessions are short-lived (gateways themselves typically time out a stalled
 // session well under this); this is just a safety net against orphaned keys.
