@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Sliders, FolderTree, UserCheck, Coins, ArrowUpRight, Plus,
   Percent, CircleDollarSign, BarChart3, LayoutGrid, Flame, Pencil,
-  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw,
+  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw, WandSparkles,
 } from "lucide-react";
 import { EventResetDialog } from "#/components/admin/EventResetDialog";
 import { EventOwnerPanel } from "#/components/admin/EventOwnerPanel";
@@ -117,7 +117,7 @@ function ManageEventConsole() {
 
       {/* ================= WORKSPACE CONSOLE BREADCRUMB HEADER ================= */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0a192a]/50 p-6 rounded-xl border border-zinc-800">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
           {event.imageUrl && (
             <img
               src={event.imageUrl}
@@ -126,9 +126,10 @@ function ManageEventConsole() {
             />
           )}
           <div className="space-y-1 min-w-0">
-            <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Sliders className="w-5 h-5 text-purple-400 shrink-0" />
-              <span className="truncate">Manage: {event.title}</span>
+            {/* Full title, wrapping onto more lines rather than being cut off. */}
+            <h1 className="text-base sm:text-lg font-bold leading-snug text-white tracking-tight flex items-start gap-2">
+              <Sliders className="w-4 h-4 mt-1 text-purple-400 shrink-0" />
+              <span className="min-w-0 wrap-break-word">Manage: {event.title}</span>
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
               <span className="rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-0.5 text-purple-300">{EVENT_TYPE_LABELS[asEventType(event.eventType)]}</span>
@@ -150,6 +151,15 @@ function ManageEventConsole() {
           >
             <Landmark className="w-4 h-4" />
             <span className="text-[9px] font-bold uppercase tracking-wide leading-none">Revenue</span>
+          </Link>
+          <Link
+            to="/admin/events/$eventId/flyers"
+            params={{ eventId: String(event.id) }}
+            title="Flyer Studio: AI-designed nominee and countdown flyers"
+            className="flex flex-col items-center justify-center gap-2 px-3 h-14 rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          >
+            <WandSparkles className="w-4 h-4" />
+            <span className="text-[9px] font-bold uppercase tracking-wide leading-none">Flyers</span>
           </Link>
           <Link
             to="/admin/events/$eventId/edit"

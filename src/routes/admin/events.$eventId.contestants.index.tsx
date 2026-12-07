@@ -4,7 +4,7 @@ import {
   UserPlus, Search, Edit2, Trash2,
   Award, Filter, User, ChevronDown,
   ArrowLeft,
-  Hash, KeyRound, FileSpreadsheet,
+  Hash, KeyRound, FileSpreadsheet, WandSparkles,
 } from "lucide-react";
 import { NomineeInviteDialog, type InviteTarget } from "#/components/admin/NomineeInviteDialog";
 import { NomineeImportDialog } from "#/components/admin/NomineeImportDialog";
@@ -289,6 +289,15 @@ function ContestantsDirectory() {
                         >
                           <KeyRound className="w-3.5 h-3.5" /> {contestant.invitedAt ? "Access" : "Invite"}
                         </button>
+                        <Link
+                          to="/admin/events/$eventId/flyers"
+                          params={{ eventId }}
+                          search={{ nominee: String(contestant.id) }}
+                          title="Make an AI flyer for this nominee"
+                          className="p-1.5 rounded text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                        >
+                          <WandSparkles className="w-3.5 h-3.5" />
+                        </Link>
                         <Link
                           to="/admin/events/$eventId/contestants/$contestantId/edit"
                           params={{ eventId, contestantId: String(contestant.id) }}
