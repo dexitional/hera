@@ -63,6 +63,7 @@ import { Route as EventsEventIdCategoriesIndexRouteImport } from './routes/event
 import { Route as AdminEventsEventIdRevenueRouteImport } from './routes/admin/events.$eventId.revenue'
 import { Route as AdminEventsEventIdResultsRouteImport } from './routes/admin/events.$eventId.results'
 import { Route as AdminEventsEventIdManageRouteImport } from './routes/admin/events.$eventId.manage'
+import { Route as AdminEventsEventIdFlyersRouteImport } from './routes/admin/events.$eventId.flyers'
 import { Route as AdminEventsEventIdFeedRouteImport } from './routes/admin/events.$eventId.feed'
 import { Route as AdminEventsEventIdEditRouteImport } from './routes/admin/events.$eventId.edit'
 import { Route as AdminEventsEventIdChatRouteImport } from './routes/admin/events.$eventId.chat'
@@ -371,6 +372,12 @@ const AdminEventsEventIdManageRoute =
     path: '/events/$eventId/manage',
     getParentRoute: () => AdminRouteRoute,
   } as any)
+const AdminEventsEventIdFlyersRoute =
+  AdminEventsEventIdFlyersRouteImport.update({
+    id: '/events/$eventId/flyers',
+    path: '/events/$eventId/flyers',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
 const AdminEventsEventIdFeedRoute = AdminEventsEventIdFeedRouteImport.update({
   id: '/events/$eventId/feed',
   path: '/events/$eventId/feed',
@@ -623,6 +630,7 @@ export interface FileRoutesByFullPath {
   '/admin/events/$eventId/chat': typeof AdminEventsEventIdChatRoute
   '/admin/events/$eventId/edit': typeof AdminEventsEventIdEditRoute
   '/admin/events/$eventId/feed': typeof AdminEventsEventIdFeedRoute
+  '/admin/events/$eventId/flyers': typeof AdminEventsEventIdFlyersRoute
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
@@ -709,6 +717,7 @@ export interface FileRoutesByTo {
   '/admin/events/$eventId/chat': typeof AdminEventsEventIdChatRoute
   '/admin/events/$eventId/edit': typeof AdminEventsEventIdEditRoute
   '/admin/events/$eventId/feed': typeof AdminEventsEventIdFeedRoute
+  '/admin/events/$eventId/flyers': typeof AdminEventsEventIdFlyersRoute
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
@@ -798,6 +807,7 @@ export interface FileRoutesById {
   '/admin/events/$eventId/chat': typeof AdminEventsEventIdChatRoute
   '/admin/events/$eventId/edit': typeof AdminEventsEventIdEditRoute
   '/admin/events/$eventId/feed': typeof AdminEventsEventIdFeedRoute
+  '/admin/events/$eventId/flyers': typeof AdminEventsEventIdFlyersRoute
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
@@ -888,6 +898,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/chat'
     | '/admin/events/$eventId/edit'
     | '/admin/events/$eventId/feed'
+    | '/admin/events/$eventId/flyers'
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
@@ -974,6 +985,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/chat'
     | '/admin/events/$eventId/edit'
     | '/admin/events/$eventId/feed'
+    | '/admin/events/$eventId/flyers'
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
@@ -1062,6 +1074,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/chat'
     | '/admin/events/$eventId/edit'
     | '/admin/events/$eventId/feed'
+    | '/admin/events/$eventId/flyers'
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
@@ -1499,6 +1512,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminEventsEventIdManageRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/events/$eventId/flyers': {
+      id: '/admin/events/$eventId/flyers'
+      path: '/events/$eventId/flyers'
+      fullPath: '/admin/events/$eventId/flyers'
+      preLoaderRoute: typeof AdminEventsEventIdFlyersRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/events/$eventId/feed': {
       id: '/admin/events/$eventId/feed'
       path: '/events/$eventId/feed'
@@ -1773,6 +1793,7 @@ interface AdminRouteRouteChildren {
   AdminEventsEventIdChatRoute: typeof AdminEventsEventIdChatRoute
   AdminEventsEventIdEditRoute: typeof AdminEventsEventIdEditRoute
   AdminEventsEventIdFeedRoute: typeof AdminEventsEventIdFeedRoute
+  AdminEventsEventIdFlyersRoute: typeof AdminEventsEventIdFlyersRoute
   AdminEventsEventIdManageRoute: typeof AdminEventsEventIdManageRoute
   AdminEventsEventIdResultsRoute: typeof AdminEventsEventIdResultsRoute
   AdminEventsEventIdRevenueRoute: typeof AdminEventsEventIdRevenueRoute
@@ -1831,6 +1852,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminEventsEventIdChatRoute: AdminEventsEventIdChatRoute,
   AdminEventsEventIdEditRoute: AdminEventsEventIdEditRoute,
   AdminEventsEventIdFeedRoute: AdminEventsEventIdFeedRoute,
+  AdminEventsEventIdFlyersRoute: AdminEventsEventIdFlyersRoute,
   AdminEventsEventIdManageRoute: AdminEventsEventIdManageRoute,
   AdminEventsEventIdResultsRoute: AdminEventsEventIdResultsRoute,
   AdminEventsEventIdRevenueRoute: AdminEventsEventIdRevenueRoute,

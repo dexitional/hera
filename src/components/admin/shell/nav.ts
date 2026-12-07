@@ -38,7 +38,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   manage: 'Overview', voters: 'Voters', candidates: 'Candidates', positions: 'Positions', feed: 'Live feed',
   adminfeed: 'Admin feed', results: 'Results', edit: 'Edit', new: 'New', categories: 'Categories',
   contestants: 'Nominees', transactions: 'Transactions', chat: 'Nominees chat', invoice: 'Invoice', receipt: 'Receipt', pay: 'Payment',
-  organizations: 'Organisations', public: 'Public page', content: 'Content', activity: 'Activity log', print: 'Print',
+  organizations: 'Organisations', public: 'Public page', content: 'Content', activity: 'Activity log', print: 'Print', flyers: 'Flyer Studio',
 }
 // What an ID segment is, based on the segment before it.
 const ID_LABELS: Record<string, string> = {

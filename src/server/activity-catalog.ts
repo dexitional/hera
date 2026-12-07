@@ -56,6 +56,12 @@ const money = (v: unknown) => {
   return Number.isFinite(n) ? `GH₵${n.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''
 }
 
+/** "nominee flyer for "Ama"", "countdown flyer ("5 DAYS TO GO")" or "flyer template". */
+const flyerWhat = (r: any) =>
+  r?.kind === 'template' ? 'flyer template'
+  : r?.kind === 'countdown' ? `countdown flyer${r?.countdownLabel ? ` ("${r.countdownLabel}")` : ''}`
+  : `nominee flyer${r?.nomineeName ? ` for "${r.nomineeName}"` : ''}`
+
 const CHAT_ACTIONS: Record<string, string> = {
   delete: 'Deleted a nominee chat message',
   pin: 'Pinned a nominee chat message',
@@ -85,6 +91,31 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
       const parts = Object.entries(field(data, 'parts') ?? {}).filter(([, v]) => v).map(([k]) => k)
       return `Reset event${t}${parts.length ? ` (removed ${parts.join(', ')})` : ''}`
     },
+  },
+  // AI Flyer Studio
+  saveFlyerKitFn: { action: 'flyer.kit_save', category: 'events', target: 'event', id: by('eventId'), text: ({ t }) => `Updated the flyer brand kit of event${t}` },
+  addFlyerInspirationFn: {
+    action: 'flyer.inspiration_add', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ data }) => `Added flyer inspiration "${String(field(data, 'title') ?? '').slice(0, 80)}"${on(field(data, 'library')) ? ' to the shared library' : ''}`,
+  },
+  deleteFlyerInspirationFn: { action: 'flyer.inspiration_delete', category: 'events', text: ({ result }) => `Deleted flyer inspiration${result?.title ? ` "${result.title}"` : ''}` },
+  generateFlyerFn: {
+    action: 'flyer.generate', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, result }) => `Generated a ${flyerWhat(result)} for event${t}`,
+    meta: (d, r) => ({ flyerId: r?.id, engine: r?.engine, format: field(d, 'format') }),
+  },
+  regenerateFlyerFn: {
+    action: 'flyer.generate', category: 'events',
+    text: ({ result }) => `Regenerated a ${flyerWhat(result)}`,
+    meta: (_d, r) => ({ flyerId: r?.id, engine: r?.engine }),
+  },
+  lockFlyerTemplateFn: { action: 'flyer.template_lock', category: 'events', text: ({ result }) => `Approved and locked the flyer template${result?.eventTitle ? ` of event "${result.eventTitle}"` : ''}` },
+  unlockFlyerTemplateFn: { action: 'flyer.template_unlock', category: 'events', target: 'event', id: by('eventId'), text: ({ t }) => `Unlocked the flyer template of event${t}` },
+  deleteFlyerFn: { action: 'flyer.delete', category: 'events', text: ({ result }) => `Deleted an AI flyer${result?.eventTitle ? ` of event "${result.eventTitle}"` : ''}` },
+  setNomineeFlyerFn: {
+    action: 'nominee.set_flyer', category: 'events',
+    text: ({ result }) => `Set an AI flyer as the campaign flyer of nominee${result?.nomineeName ? ` "${result.nomineeName}"` : ''}`,
+    meta: (_d, r) => (r?.contestantId ? { contestantId: r.contestantId } : undefined),
   },
   createCategoryFn: { action: 'category.create', category: 'events', target: 'category', created: true, text: ({ t }) => `Created category${t}`, meta: (d) => ({ eventId: field(d, 'eventId') }) },
   updateCategoryFn: { action: 'category.update', category: 'events', target: 'category', text: ({ t }) => `Updated category${t}` },

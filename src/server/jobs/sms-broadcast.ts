@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { Queue, Worker, type ConnectionOptions, type Job } from 'bullmq';
+import { Queue, Worker, type Job } from 'bullmq';
+import { connection } from './connection';
 import { and, eq } from 'drizzle-orm';
 import { db } from '../../db';
 import { elections, voters } from '../../db/schema';
@@ -52,18 +53,6 @@ const lockKey = (kind: BroadcastKind, electionId: string) => `broadcast-lock:${k
 // when BullMQ re-runs a job whose worker died after counting it.
 const countedKey = (broadcastId: string) => `broadcast-counted:${broadcastId}`;
 
-function connection(): ConnectionOptions {
-  const url = new URL(process.env.REDIS_URL || 'redis://127.0.0.1:6379');
-  return {
-    host: url.hostname,
-    port: Number(url.port) || 6379,
-    username: url.username || undefined,
-    password: url.password ? decodeURIComponent(url.password) : undefined,
-    db: Number(url.pathname.slice(1)) || 0,
-    ...(url.protocol === 'rediss:' ? { tls: {} } : {}),
-    maxRetriesPerRequest: null, // required by BullMQ workers
-  };
-}
 
 let queue: Queue<SmsJobData> | null = null;
 function getQueue(): Queue<SmsJobData> {

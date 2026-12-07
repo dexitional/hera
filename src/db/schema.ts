@@ -1,6 +1,7 @@
 import { relations, sql } from 'drizzle-orm';
-import { pgTable, uuid, text, integer, timestamp, varchar, boolean, doublePrecision, numeric, unique, index, uniqueIndex, jsonb, check } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, text, integer, timestamp, varchar, boolean, doublePrecision, numeric, unique, index, uniqueIndex, jsonb, check, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { uuidv7 } from '../lib/uuid';
+import type { FlyerProof } from '../lib/flyers';
 
 // ==========================================
 // BETTER AUTH REQUIRED CORE TABLES
@@ -263,6 +264,81 @@ export const activityLogs = pgTable('activity_logs', {
   targetIdx: index('activity_logs_target_idx').on(t.targetType, t.targetId, t.createdAt),
   createdIdx: index('activity_logs_created_idx').on(t.createdAt),
 }));
+
+// ==========================================
+//  AI FLYER STUDIO (see src/server/flyer-ai/)
+// ==========================================
+
+// Designs the AI copies the look of. ownerId null = the platform library
+// (added by super admins, offered to every admin); otherwise the admin's own.
+export const flyerInspirations = pgTable('flyer_inspirations', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  ownerId: text('owner_id').references(() => user.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  // Which flyers it suits: nominee | countdown | any
+  kind: text('kind').default('any').notNull(),
+  imageUrl: text('image_url').notNull(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  ownerIdx: index('flyer_inspirations_owner_idx').on(t.ownerId, t.createdAt),
+  kindValues: check('flyer_inspirations_kind_values', sql`${t.kind} in ('nominee', 'countdown', 'any')`),
+}));
+
+// One AI-generated flyer or template candidate. Generation runs on a queue
+// (src/server/jobs/flyer-generate.ts): queued -> designing (Claude writes the
+// brief) -> rendering (the image model) -> done | failed.
+export const eventFlyers = pgTable('event_flyers', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  kind: text('kind').notNull(), // template | nominee | countdown
+  // The locked template a nominee/countdown flyer was made from.
+  templateId: uuid('template_id').references((): AnyPgColumn => eventFlyers.id, { onDelete: 'set null' }),
+  contestantId: uuid('contestant_id').references(() => contestants.id, { onDelete: 'set null' }),
+  inspirationId: uuid('inspiration_id').references(() => flyerInspirations.id, { onDelete: 'set null' }),
+  format: text('format').notNull(), // post | story | square
+  engine: text('engine').notNull(), // openai | gemini | higgsfield
+  model: text('model'),
+  // Countdown flyers: what is counted down to, and the big line ("5 DAYS TO GO").
+  countdownTarget: timestamp('countdown_target', { withTimezone: true }),
+  countdownLabel: text('countdown_label'),
+  // Code, USSD and link stamped on by us (exact) rather than drawn by the AI.
+  exactStrip: boolean('exact_strip').default(true).notNull(),
+  notes: text('notes'),
+  prompt: text('prompt'),
+  status: text('status').default('queued').notNull(),
+  error: text('error'),
+  imageUrl: text('image_url'),
+  // Claude's read-back of the finished flyer: { ok, checks: [{ text, found, seen }], issues: [] }
+  proof: jsonb('proof').$type<FlyerProof>(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (t) => ({
+  eventIdx: index('event_flyers_event_idx').on(t.eventId, t.createdAt),
+  kindValues: check('event_flyers_kind_values', sql`${t.kind} in ('template', 'nominee', 'countdown')`),
+  formatValues: check('event_flyers_format_values', sql`${t.format} in ('post', 'story', 'square')`),
+  engineValues: check('event_flyers_engine_values', sql`${t.engine} in ('openai', 'gemini', 'higgsfield')`),
+  statusValues: check('event_flyers_status_values', sql`${t.status} in ('queued', 'designing', 'rendering', 'done', 'failed')`),
+}));
+
+// An event's brand kit for flyers: logo, theme line, colours, and the
+// sponsors and organisers shown on countdown flyers ([{ name, logoUrl }]).
+// Also holds the event's approved, locked template: every nominee and
+// countdown flyer is made from it, so the event's flyers look like a series.
+export const eventFlyerKits = pgTable('event_flyer_kits', {
+  eventId: uuid('event_id').primaryKey().references(() => events.id, { onDelete: 'cascade' }),
+  logoUrl: text('logo_url'),
+  theme: text('theme'),
+  colors: text('colors'),
+  sponsors: jsonb('sponsors').$type<{ name: string; logoUrl?: string | null }[]>().default([]).notNull(),
+  organizers: jsonb('organizers').$type<{ name: string; logoUrl?: string | null }[]>().default([]).notNull(),
+  templateFlyerId: uuid('template_flyer_id').references((): AnyPgColumn => eventFlyers.id, { onDelete: 'set null' }),
+  templateLockedAt: timestamp('template_locked_at', { withTimezone: true }),
+  templateLockedBy: text('template_locked_by').references(() => user.id, { onDelete: 'set null' }),
+  updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
 
 // Public blog posts at /blog, written by super admins (Content in the admin).
 // `content` is Markdown, rendered with HTML escaped (src/lib/markdown.ts).
