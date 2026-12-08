@@ -24,6 +24,7 @@ import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as VoteElectionRouteImport } from './routes/vote/election'
 import { Route as VoteCastRouteImport } from './routes/vote/cast'
+import { Route as NomineePortalSmsRouteImport } from './routes/nominee-portal/sms'
 import { Route as NomineePortalShareRouteImport } from './routes/nominee-portal/share'
 import { Route as NomineePortalProfileRouteImport } from './routes/nominee-portal/profile'
 import { Route as NomineePortalChatRouteImport } from './routes/nominee-portal/chat'
@@ -39,6 +40,7 @@ import { Route as AdminPublicRouteImport } from './routes/admin/public'
 import { Route as NomineeNomineeIdIndexRouteImport } from './routes/nominee/$nomineeId/index'
 import { Route as EventsEventIdIndexRouteImport } from './routes/events/$eventId/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
+import { Route as AdminSmsIndexRouteImport } from './routes/admin/sms.index'
 import { Route as AdminOrganizationsIndexRouteImport } from './routes/admin/organizations.index'
 import { Route as AdminEventsIndexRouteImport } from './routes/admin/events.index'
 import { Route as AdminElectionsIndexRouteImport } from './routes/admin/elections.index'
@@ -60,6 +62,7 @@ import { Route as AdminContentNewRouteImport } from './routes/admin/content.new'
 import { Route as AdminCategoriesNewRouteImport } from './routes/admin/categories.new'
 import { Route as AdminActivityPrintRouteImport } from './routes/admin/activity.print'
 import { Route as EventsEventIdCategoriesIndexRouteImport } from './routes/events/$eventId/categories/index'
+import { Route as AdminEventsEventIdSmsRouteImport } from './routes/admin/events.$eventId.sms'
 import { Route as AdminEventsEventIdRevenueRouteImport } from './routes/admin/events.$eventId.revenue'
 import { Route as AdminEventsEventIdResultsRouteImport } from './routes/admin/events.$eventId.results'
 import { Route as AdminEventsEventIdManageRouteImport } from './routes/admin/events.$eventId.manage'
@@ -172,6 +175,11 @@ const VoteCastRoute = VoteCastRouteImport.update({
   path: '/vote/cast',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NomineePortalSmsRoute = NomineePortalSmsRouteImport.update({
+  id: '/sms',
+  path: '/sms',
+  getParentRoute: () => NomineePortalRouteRoute,
+} as any)
 const NomineePortalShareRoute = NomineePortalShareRouteImport.update({
   id: '/share',
   path: '/share',
@@ -245,6 +253,11 @@ const EventsEventIdIndexRoute = EventsEventIdIndexRouteImport.update({
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
   id: '/users/',
   path: '/users/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminSmsIndexRoute = AdminSmsIndexRouteImport.update({
+  id: '/sms/',
+  path: '/sms/',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminOrganizationsIndexRoute = AdminOrganizationsIndexRouteImport.update({
@@ -354,6 +367,11 @@ const EventsEventIdCategoriesIndexRoute =
     path: '/events/$eventId/categories/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminEventsEventIdSmsRoute = AdminEventsEventIdSmsRouteImport.update({
+  id: '/events/$eventId/sms',
+  path: '/events/$eventId/sms',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminEventsEventIdRevenueRoute =
   AdminEventsEventIdRevenueRouteImport.update({
     id: '/events/$eventId/revenue',
@@ -589,6 +607,7 @@ export interface FileRoutesByFullPath {
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
+  '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin/': typeof AdminIndexRoute
@@ -615,6 +634,7 @@ export interface FileRoutesByFullPath {
   '/admin/elections/': typeof AdminElectionsIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
   '/admin/organizations/': typeof AdminOrganizationsIndexRoute
+  '/admin/sms/': typeof AdminSmsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/events/$eventId/': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId/': typeof NomineeNomineeIdIndexRoute
@@ -634,6 +654,7 @@ export interface FileRoutesByFullPath {
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
+  '/admin/events/$eventId/sms': typeof AdminEventsEventIdSmsRoute
   '/events/$eventId/categories/': typeof EventsEventIdCategoriesIndexRoute
   '/admin/elections/$electionId/candidates/new': typeof AdminElectionsElectionIdCandidatesNewRoute
   '/admin/elections/$electionId/feed/bak': typeof AdminElectionsElectionIdFeedBakRoute
@@ -676,6 +697,7 @@ export interface FileRoutesByTo {
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
+  '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin': typeof AdminIndexRoute
@@ -702,6 +724,7 @@ export interface FileRoutesByTo {
   '/admin/elections': typeof AdminElectionsIndexRoute
   '/admin/events': typeof AdminEventsIndexRoute
   '/admin/organizations': typeof AdminOrganizationsIndexRoute
+  '/admin/sms': typeof AdminSmsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/events/$eventId': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId': typeof NomineeNomineeIdIndexRoute
@@ -721,6 +744,7 @@ export interface FileRoutesByTo {
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
+  '/admin/events/$eventId/sms': typeof AdminEventsEventIdSmsRoute
   '/events/$eventId/categories': typeof EventsEventIdCategoriesIndexRoute
   '/admin/elections/$electionId/candidates/new': typeof AdminElectionsElectionIdCandidatesNewRoute
   '/admin/elections/$electionId/feed/bak': typeof AdminElectionsElectionIdFeedBakRoute
@@ -766,6 +790,7 @@ export interface FileRoutesById {
   '/nominee-portal/chat': typeof NomineePortalChatRoute
   '/nominee-portal/profile': typeof NomineePortalProfileRoute
   '/nominee-portal/share': typeof NomineePortalShareRoute
+  '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
   '/admin/': typeof AdminIndexRoute
@@ -792,6 +817,7 @@ export interface FileRoutesById {
   '/admin/elections/': typeof AdminElectionsIndexRoute
   '/admin/events/': typeof AdminEventsIndexRoute
   '/admin/organizations/': typeof AdminOrganizationsIndexRoute
+  '/admin/sms/': typeof AdminSmsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/events/$eventId/': typeof EventsEventIdIndexRoute
   '/nominee/$nomineeId/': typeof NomineeNomineeIdIndexRoute
@@ -811,6 +837,7 @@ export interface FileRoutesById {
   '/admin/events/$eventId/manage': typeof AdminEventsEventIdManageRoute
   '/admin/events/$eventId/results': typeof AdminEventsEventIdResultsRoute
   '/admin/events/$eventId/revenue': typeof AdminEventsEventIdRevenueRoute
+  '/admin/events/$eventId/sms': typeof AdminEventsEventIdSmsRoute
   '/events/$eventId/categories/': typeof EventsEventIdCategoriesIndexRoute
   '/admin/elections/$electionId/candidates/new': typeof AdminElectionsElectionIdCandidatesNewRoute
   '/admin/elections/$electionId/feed/bak': typeof AdminElectionsElectionIdFeedBakRoute
@@ -857,6 +884,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
+    | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
     | '/admin/'
@@ -883,6 +911,7 @@ export interface FileRouteTypes {
     | '/admin/elections/'
     | '/admin/events/'
     | '/admin/organizations/'
+    | '/admin/sms/'
     | '/admin/users/'
     | '/events/$eventId/'
     | '/nominee/$nomineeId/'
@@ -902,6 +931,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
+    | '/admin/events/$eventId/sms'
     | '/events/$eventId/categories/'
     | '/admin/elections/$electionId/candidates/new'
     | '/admin/elections/$electionId/feed/bak'
@@ -944,6 +974,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
+    | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
     | '/admin'
@@ -970,6 +1001,7 @@ export interface FileRouteTypes {
     | '/admin/elections'
     | '/admin/events'
     | '/admin/organizations'
+    | '/admin/sms'
     | '/admin/users'
     | '/events/$eventId'
     | '/nominee/$nomineeId'
@@ -989,6 +1021,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
+    | '/admin/events/$eventId/sms'
     | '/events/$eventId/categories'
     | '/admin/elections/$electionId/candidates/new'
     | '/admin/elections/$electionId/feed/bak'
@@ -1033,6 +1066,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/chat'
     | '/nominee-portal/profile'
     | '/nominee-portal/share'
+    | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
     | '/admin/'
@@ -1059,6 +1093,7 @@ export interface FileRouteTypes {
     | '/admin/elections/'
     | '/admin/events/'
     | '/admin/organizations/'
+    | '/admin/sms/'
     | '/admin/users/'
     | '/events/$eventId/'
     | '/nominee/$nomineeId/'
@@ -1078,6 +1113,7 @@ export interface FileRouteTypes {
     | '/admin/events/$eventId/manage'
     | '/admin/events/$eventId/results'
     | '/admin/events/$eventId/revenue'
+    | '/admin/events/$eventId/sms'
     | '/events/$eventId/categories/'
     | '/admin/elections/$electionId/candidates/new'
     | '/admin/elections/$electionId/feed/bak'
@@ -1239,6 +1275,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VoteCastRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/nominee-portal/sms': {
+      id: '/nominee-portal/sms'
+      path: '/sms'
+      fullPath: '/nominee-portal/sms'
+      preLoaderRoute: typeof NomineePortalSmsRouteImport
+      parentRoute: typeof NomineePortalRouteRoute
+    }
     '/nominee-portal/share': {
       id: '/nominee-portal/share'
       path: '/share'
@@ -1342,6 +1385,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/admin/users/'
       preLoaderRoute: typeof AdminUsersIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/sms/': {
+      id: '/admin/sms/'
+      path: '/sms'
+      fullPath: '/admin/sms/'
+      preLoaderRoute: typeof AdminSmsIndexRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/organizations/': {
@@ -1490,6 +1540,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/events/$eventId/categories/'
       preLoaderRoute: typeof EventsEventIdCategoriesIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/events/$eventId/sms': {
+      id: '/admin/events/$eventId/sms'
+      path: '/events/$eventId/sms'
+      fullPath: '/admin/events/$eventId/sms'
+      preLoaderRoute: typeof AdminEventsEventIdSmsRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/admin/events/$eventId/revenue': {
       id: '/admin/events/$eventId/revenue'
@@ -1780,6 +1837,7 @@ interface AdminRouteRouteChildren {
   AdminElectionsIndexRoute: typeof AdminElectionsIndexRoute
   AdminEventsIndexRoute: typeof AdminEventsIndexRoute
   AdminOrganizationsIndexRoute: typeof AdminOrganizationsIndexRoute
+  AdminSmsIndexRoute: typeof AdminSmsIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
   AdminContentPostIdEditRoute: typeof AdminContentPostIdEditRoute
   AdminElectionsElectionIdAdminfeedRoute: typeof AdminElectionsElectionIdAdminfeedRoute
@@ -1797,6 +1855,7 @@ interface AdminRouteRouteChildren {
   AdminEventsEventIdManageRoute: typeof AdminEventsEventIdManageRoute
   AdminEventsEventIdResultsRoute: typeof AdminEventsEventIdResultsRoute
   AdminEventsEventIdRevenueRoute: typeof AdminEventsEventIdRevenueRoute
+  AdminEventsEventIdSmsRoute: typeof AdminEventsEventIdSmsRoute
   AdminElectionsElectionIdCandidatesNewRoute: typeof AdminElectionsElectionIdCandidatesNewRoute
   AdminElectionsElectionIdPositionsNewRoute: typeof AdminElectionsElectionIdPositionsNewRoute
   AdminElectionsElectionIdVotersNewRoute: typeof AdminElectionsElectionIdVotersNewRoute
@@ -1837,6 +1896,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminElectionsIndexRoute: AdminElectionsIndexRoute,
   AdminEventsIndexRoute: AdminEventsIndexRoute,
   AdminOrganizationsIndexRoute: AdminOrganizationsIndexRoute,
+  AdminSmsIndexRoute: AdminSmsIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
   AdminContentPostIdEditRoute: AdminContentPostIdEditRoute,
   AdminElectionsElectionIdAdminfeedRoute:
@@ -1856,6 +1916,7 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminEventsEventIdManageRoute: AdminEventsEventIdManageRoute,
   AdminEventsEventIdResultsRoute: AdminEventsEventIdResultsRoute,
   AdminEventsEventIdRevenueRoute: AdminEventsEventIdRevenueRoute,
+  AdminEventsEventIdSmsRoute: AdminEventsEventIdSmsRoute,
   AdminElectionsElectionIdCandidatesNewRoute:
     AdminElectionsElectionIdCandidatesNewRoute,
   AdminElectionsElectionIdPositionsNewRoute:
@@ -1900,6 +1961,7 @@ interface NomineePortalRouteRouteChildren {
   NomineePortalChatRoute: typeof NomineePortalChatRoute
   NomineePortalProfileRoute: typeof NomineePortalProfileRoute
   NomineePortalShareRoute: typeof NomineePortalShareRoute
+  NomineePortalSmsRoute: typeof NomineePortalSmsRoute
   NomineePortalIndexRoute: typeof NomineePortalIndexRoute
 }
 
@@ -1907,6 +1969,7 @@ const NomineePortalRouteRouteChildren: NomineePortalRouteRouteChildren = {
   NomineePortalChatRoute: NomineePortalChatRoute,
   NomineePortalProfileRoute: NomineePortalProfileRoute,
   NomineePortalShareRoute: NomineePortalShareRoute,
+  NomineePortalSmsRoute: NomineePortalSmsRoute,
   NomineePortalIndexRoute: NomineePortalIndexRoute,
 }
 

@@ -5,6 +5,7 @@ import { parseMediaUrl } from "#/lib/media-embed";
 import { MediaPlayer } from "#/components/media/MediaEmbed";
 import { Reveal } from "#/components/nominee/Reveal";
 import ShareMenu from "#/components/ShareMenu";
+import { reportShare } from "#/components/nominee/reportShare";
 import { USSD_SHORTCODE, ussdDialFor } from "#/lib/utils";
 import { getNomineeMeFn, getNomineePhotoFn } from "#/server/nominee-portal";
 import { PANEL } from "#/components/nominee/NomineeDashboard";
@@ -275,12 +276,12 @@ async function drawPoster(canvas: HTMLCanvasElement, o: {
   ctx.fillText(USSD_SHORTCODE, tx + 10, bandY + bandH * 0.38);
 }
 
-function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+function CopyButton({ text, label = "Copy", onCopied }: { text: string; label?: string; onCopied?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
-      onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); } catch { /* selectable */ } }}
+      onClick={async () => { try { await navigator.clipboard.writeText(text); setDone(true); onCopied?.(); setTimeout(() => setDone(false), 1500); } catch { /* selectable */ } }}
       className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
     >
       {done ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} {done ? "Copied" : label}
@@ -312,6 +313,7 @@ function CampaignMediaCard({ me, url, canShareFiles }: { me: any; url: string; c
     try {
       const file = await flyerFile();
       await navigator.share({ files: [file], text: `Vote for ${name}! Code ${me.contestant.code}: ${url}` });
+      reportShare("flyer", "native");
     } catch (e: any) {
       if (e?.name !== "AbortError") setNote(e?.message || "Sharing didn't work on this device. Download the flyer instead.");
     } finally { setBusy(false); }
@@ -325,6 +327,7 @@ function CampaignMediaCard({ me, url, canShareFiles }: { me: any; url: string; c
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      reportShare("flyer", "download");
     } catch (e: any) {
       setNote(e?.message || "We couldn't download your flyer just now.");
     } finally { setBusy(false); }
@@ -358,10 +361,10 @@ function CampaignMediaCard({ me, url, canShareFiles }: { me: any; url: string; c
                 </button>
               )}
               <button type="button" onClick={downloadFlyer} disabled={busy} className={button}><Download className="h-3.5 w-3.5" /> Download</button>
-              <a href={`https://wa.me/?text=${encodeURIComponent(`See my campaign flyer and vote for me (${me.contestant.code}): ${flyerPageUrl}`)}`} target="_blank" rel="noopener noreferrer" className={button}>
+              <a href={`https://wa.me/?text=${encodeURIComponent(`See my campaign flyer and vote for me (${me.contestant.code}): ${flyerPageUrl}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => reportShare("flyer", "whatsapp")} className={button}>
                 <MessageCircle className="h-3.5 w-3.5 text-[#7ee2a8]" /> WhatsApp
               </a>
-              <ShareMenu title={`${name}: campaign flyer`} text={`See my campaign flyer and vote for me! Code ${me.contestant.code}`} url={flyerPageUrl || undefined} heading="Share your flyer" align="right" buttonClassName={button} />
+              <ShareMenu title={`${name}: campaign flyer`} text={`See my campaign flyer and vote for me! Code ${me.contestant.code}`} url={flyerPageUrl || undefined} heading="Share your flyer" align="right" onShare={(channel) => reportShare("flyer", channel)} buttonClassName={button} />
             </div>
           </div>
         )}
@@ -370,13 +373,13 @@ function CampaignMediaCard({ me, url, canShareFiles }: { me: any; url: string; c
             <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400"><Clapperboard className="h-3.5 w-3.5" /> Intro video</p>
             <MediaPlayer url={video} maxWidth={520} />
             <div className="flex flex-wrap gap-2">
-              <a href={`https://wa.me/?text=${encodeURIComponent(`Watch my intro video and vote for me (${me.contestant.code}): ${videoShareUrl}`)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366]/15 px-3 py-2 text-xs font-semibold text-[#7ee2a8] hover:bg-[#25D366]/25">
+              <a href={`https://wa.me/?text=${encodeURIComponent(`Watch my intro video and vote for me (${me.contestant.code}): ${videoShareUrl}`)}`} target="_blank" rel="noopener noreferrer" onClick={() => reportShare("video", "whatsapp")} className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366]/15 px-3 py-2 text-xs font-semibold text-[#7ee2a8] hover:bg-[#25D366]/25">
                 <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
               </a>
-              <ShareMenu title={`${name}: intro video`} text={`Watch my intro video and vote for me! Code ${me.contestant.code}`} url={videoShareUrl || undefined} heading="Share your video" align="right" buttonClassName={button} />
-              <CopyButton text={videoShareUrl} label="Copy link" />
+              <ShareMenu title={`${name}: intro video`} text={`Watch my intro video and vote for me! Code ${me.contestant.code}`} url={videoShareUrl || undefined} heading="Share your video" align="right" onShare={(channel) => reportShare("video", channel)} buttonClassName={button} />
+              <CopyButton text={videoShareUrl} label="Copy link" onCopied={() => reportShare("video", "copy")} />
               {!isLinkVideo && (
-                <a href={video} target="_blank" rel="noopener noreferrer" download className={button}><ExternalLink className="h-3.5 w-3.5" /> Open video file</a>
+                <a href={video} target="_blank" rel="noopener noreferrer" download onClick={() => reportShare("video", "download")} className={button}><ExternalLink className="h-3.5 w-3.5" /> Open video file</a>
               )}
             </div>
             <p className="text-xs text-zinc-500">
@@ -437,12 +440,14 @@ function ShareKit() {
     a.download = fileName;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    reportShare("poster", "download");
   };
   const shareImage = async () => {
     const blob = await toBlob();
     if (!blob) return;
     try {
       await navigator.share({ files: [new File([blob], fileName, { type: "image/png" })], text: `Vote for ${me.contestant.name}! Code ${code}: ${url}` });
+      reportShare("poster", "native");
     } catch { /* dismissed */ }
   };
 
@@ -531,7 +536,7 @@ function ShareKit() {
                 <p className="text-sm text-zinc-300">Print it on flyers or show it on screen: one scan opens your voting page.</p>
                 <div className="flex flex-wrap gap-2">
                   {assets?.qrUrl && (
-                    <a href={assets.qrUrl} download={`heravote-${code.toLowerCase()}-qr.png`} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10">
+                    <a href={assets.qrUrl} download={`heravote-${code.toLowerCase()}-qr.png`} onClick={() => reportShare("qr", "download")} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/10">
                       <Download className="h-3.5 w-3.5" /> Download QR
                     </a>
                   )}
@@ -541,6 +546,7 @@ function ShareKit() {
                     url={url || undefined}
                     heading="Share your voting page"
                     align="right"
+                    onShare={(channel) => reportShare("page", channel)}
                     buttonClassName="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-purple-500"
                   />
                 </div>
@@ -548,7 +554,7 @@ function ShareKit() {
             </div>
             <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2.5">
               <span className="select-all truncate font-mono text-xs text-zinc-300">{url.replace(/^https?:\/\//, "")}</span>
-              <CopyButton text={url} label="Copy link" />
+              <CopyButton text={url} label="Copy link" onCopied={() => reportShare("page", "copy")} />
             </div>
             <div className="mt-4 overflow-hidden rounded-2xl border border-purple-400/40 bg-gradient-to-br from-purple-500/25 via-purple-500/10 to-transparent p-4">
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-purple-200">
@@ -556,7 +562,7 @@ function ShareKit() {
               </p>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                 <span className="select-all font-mono text-4xl font-black tracking-wider text-white sm:text-5xl">{USSD_SHORTCODE}</span>
-                <CopyButton text={USSD_SHORTCODE} label="Copy" />
+                <CopyButton text={USSD_SHORTCODE} label="Copy" onCopied={() => reportShare("ussd", "copy")} />
               </div>
               <p className="mt-2 text-sm text-zinc-200">
                 Dial it on any phone, then enter <span className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono font-bold text-white">{code}</span> to vote for you.
@@ -565,7 +571,7 @@ function ShareKit() {
                 <p className="text-xs text-zinc-300">
                   <span className="font-semibold text-purple-200">Faster:</span> dial <span className="select-all font-mono font-bold text-white">{ussdDialFor(code)}</span> to go straight to your vote.
                 </p>
-                <CopyButton text={ussdDialFor(code)} label="Copy" />
+                <CopyButton text={ussdDialFor(code)} label="Copy" onCopied={() => reportShare("ussd", "copy")} />
               </div>
             </div>
           </section>
@@ -581,10 +587,10 @@ function ShareKit() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">{c.label}</span>
                     <span className="flex gap-1.5">
-                      <a href={`https://wa.me/?text=${encodeURIComponent(c.text)}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 rounded-lg bg-[#25D366]/15 px-2.5 py-1.5 text-xs font-medium text-[#7ee2a8] hover:bg-[#25D366]/25">
+                      <a href={`https://wa.me/?text=${encodeURIComponent(c.text)}`} target="_blank" rel="noopener noreferrer" onClick={() => reportShare("caption", "whatsapp", c.label)} className="inline-flex items-center gap-1 rounded-lg bg-[#25D366]/15 px-2.5 py-1.5 text-xs font-medium text-[#7ee2a8] hover:bg-[#25D366]/25">
                         <MessageCircle className="h-3.5 w-3.5" /> WhatsApp
                       </a>
-                      <CopyButton text={c.text} />
+                      <CopyButton text={c.text} onCopied={() => reportShare("caption", "copy", c.label)} />
                     </span>
                   </div>
                   <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-zinc-300">{c.text}</p>

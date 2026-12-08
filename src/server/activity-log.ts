@@ -9,7 +9,8 @@ import { describeCall, labelFromCall, SERVER_FN_ACTIVITIES, targetIdFor, type Ta
 // Writes the activity log. Server only. Logging must never break the action
 // it records, so every write swallows (and reports) its own errors.
 
-export type Actor = { id: string; name?: string | null; email?: string | null } | null | undefined
+// `id` is a platform account; nominees in their portal have none, only a name.
+export type Actor = { id?: string | null; name?: string | null; email?: string | null } | null | undefined
 
 export type ActivityEntry = {
   actor: Actor

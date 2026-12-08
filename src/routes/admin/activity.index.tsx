@@ -21,7 +21,7 @@ function ActivityPage() {
           <History className="h-5 w-5 text-purple-400" /> Activity Log
         </h1>
         <p className="mt-1 text-xs text-zinc-400">
-          Every sign-in, account change and admin action on the platform, newest first. Times are GMT. Open a user to see only their activity.
+          Every sign-in, account change and admin action on the platform, plus what nominees do in their portal (sign-ins, profile updates, shares and chat), newest first. Times are GMT. Open a user to see only their activity.
         </p>
       </div>
       <ActivityLog />

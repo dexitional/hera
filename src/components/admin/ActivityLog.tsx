@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, FileSpreadsheet, Landmark, Loader2, LogIn, Monitor,
+  AlertTriangle, Award, CalendarCheck, ChevronLeft, ChevronRight, FileSpreadsheet, Landmark, Loader2, LogIn, Monitor,
   Newspaper, Printer, Search, Settings, Sparkles, UserCog, Users, X, type LucideIcon,
 } from 'lucide-react'
 import moment from 'moment'
@@ -13,7 +13,7 @@ import { exportActivityLogFn, getActivityLogFn } from '#/server/activity-admin'
 const PAGE_SIZE = 25
 
 const CATEGORY_ICONS: Record<ActivityCategory, LucideIcon> = {
-  auth: LogIn, account: UserCog, users: Users, events: Sparkles, elections: CalendarCheck,
+  auth: LogIn, account: UserCog, users: Users, events: Sparkles, nominees: Award, elections: CalendarCheck,
   finance: Landmark, content: Newspaper, settings: Settings,
 }
 
@@ -145,7 +145,7 @@ export function ActivityLog({ userId }: { userId?: string }) {
 function Entry({ row, scopedTo }: { row: ActivityRow; scopedTo?: string }) {
   const cat = asActivityCategory(row.category)
   const Icon = (cat && CATEGORY_ICONS[cat]) || UserCog
-  const failed = row.action === 'auth.sign_in_failed'
+  const failed = row.action === 'auth.sign_in_failed' || row.action === 'nominee.sign_in_failed'
   const at = moment(row.createdAt)
   const device = describeDevice(row.userAgent)
   // On a user's page, say who did it when it was someone else (nobody, for a failed sign-in).

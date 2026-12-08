@@ -69,6 +69,10 @@ const FEATURES = [
   { icon: MessagesSquare, title: 'Nominees chat', text: 'Talk with other nominees and the organisers in one place.' },
 ]
 
+// The panel can mount twice while the portal reloads after a sign-in; this
+// keeps one invite link from signing in (and being logged) twice.
+let lastAutoSignIn: { code: string; at: number } | null = null
+
 export function SignInPanel({ initialCode }: { initialCode?: string }) {
   const router = useRouter()
   const [code, setCode] = useState(clean(initialCode ?? '').slice(0, LENGTH))
@@ -76,12 +80,13 @@ export function SignInPanel({ initialCode }: { initialCode?: string }) {
   const [busy, setBusy] = useState(false)
   const autoTried = useRef(false)
 
-  const signIn = async (value = code) => {
+  // `via` is for the activity log: typed, or arrived in an invite link.
+  const signIn = async (value = code, via: 'code' | 'link' = 'code') => {
     if (value.length !== LENGTH || busy) return
     setBusy(true)
     setError(null)
     try {
-      const r: any = await nomineeSignInFn({ data: { code: value } } as any)
+      const r: any = await nomineeSignInFn({ data: { code: value, via } } as any)
       await router.invalidate()
       await router.navigate({ to: r.activated ? '/nominee-portal' : '/nominee-portal/profile', search: r.activated ? { code: undefined } : undefined } as any)
     } catch (err: any) {
@@ -94,7 +99,9 @@ export function SignInPanel({ initialCode }: { initialCode?: string }) {
   useEffect(() => {
     if (!autoTried.current && code.length === LENGTH) {
       autoTried.current = true
-      void signIn(code)
+      if (lastAutoSignIn?.code === code && Date.now() - lastAutoSignIn.at < 10_000) return
+      lastAutoSignIn = { code, at: Date.now() }
+      void signIn(code, 'link')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

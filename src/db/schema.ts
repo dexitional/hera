@@ -340,6 +340,161 @@ export const eventFlyerKits = pgTable('event_flyer_kits', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });
 
+// ==========================================
+//  BULK SMS (see src/server/bulk-sms/)
+// ==========================================
+// Organisers and nominees buy SMS bundles from the platform (they pay the
+// super admin, who credits their account), then text an event's contact
+// groups. 1 credit = one SMS page (160 characters, or 70 with emoji or
+// non-Latin letters) to one phone.
+
+// Bundles the super admin sells, e.g. "Starter: 500 SMS for GH₵20".
+export const smsBundles = pgTable('sms_bundles', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  name: text('name').notNull(),
+  credits: integer('credits').notNull(),
+  price: doublePrecision('price').notNull(),
+  active: boolean('active').default(true).notNull(),
+  sortOrder: integer('sort_order').default(0).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  creditsPositive: check('sms_bundles_credits_positive', sql`${t.credits} > 0`),
+  priceNotNegative: check('sms_bundles_price_not_negative', sql`${t.price} >= 0`),
+}));
+
+// An SMS credit account: an organiser's (userId) or a nominee's (contestantId).
+export const smsAccounts = pgTable('sms_accounts', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+  contestantId: uuid('contestant_id').references(() => contestants.id, { onDelete: 'cascade' }),
+  balance: integer('balance').default(0).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  userUniq: uniqueIndex('sms_accounts_user_uniq').on(t.userId),
+  contestantUniq: uniqueIndex('sms_accounts_contestant_uniq').on(t.contestantId),
+  oneOwner: check('sms_accounts_one_owner', sql`(${t.userId} is null) <> (${t.contestantId} is null)`),
+  balanceNotNegative: check('sms_accounts_balance_not_negative', sql`${t.balance} >= 0`),
+}));
+
+// A request to buy a bundle. The buyer pays as the instructions say; the
+// super admin then credits it (or declines it).
+export const smsCreditRequests = pgTable('sms_credit_requests', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  accountId: uuid('account_id').references(() => smsAccounts.id, { onDelete: 'cascade' }).notNull(),
+  // For the super admin's list: the event the request was made from.
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'set null' }),
+  bundleId: uuid('bundle_id').references(() => smsBundles.id, { onDelete: 'set null' }),
+  bundleName: text('bundle_name').notNull(),
+  credits: integer('credits').notNull(),
+  price: doublePrecision('price').notNull(),
+  // The buyer's note, e.g. their MoMo payment reference.
+  note: text('note'),
+  status: text('status').default('pending').notNull(),
+  requestedBy: text('requested_by').references(() => user.id, { onDelete: 'set null' }),
+  handledBy: text('handled_by').references(() => user.id, { onDelete: 'set null' }),
+  handledAt: timestamp('handled_at', { withTimezone: true }),
+  adminNote: text('admin_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  statusIdx: index('sms_credit_requests_status_idx').on(t.status, t.createdAt),
+  accountIdx: index('sms_credit_requests_account_idx').on(t.accountId, t.createdAt),
+  statusValues: check('sms_credit_requests_status_values', sql`${t.status} in ('pending', 'credited', 'declined', 'cancelled')`),
+}));
+
+// An event's contact groups. source: list (numbers the organiser added),
+// voters (phones that paid for votes in the event) or nominees (the event's
+// nominees); the last two are worked out when a message is sent.
+// nomineesCanSend: the organiser lets the event's nominees text this group
+// (they see its name and size, never the numbers).
+export const smsContactGroups = pgTable('sms_contact_groups', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  name: text('name').notNull(),
+  source: text('source').default('list').notNull(),
+  nomineesCanSend: boolean('nominees_can_send').default(false).notNull(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  eventIdx: index('sms_contact_groups_event_idx').on(t.eventId, t.createdAt),
+  // One automatic group of each kind per event.
+  autoUniq: uniqueIndex('sms_contact_groups_auto_uniq').on(t.eventId, t.source).where(sql`${t.source} <> 'list'`),
+  sourceValues: check('sms_contact_groups_source_values', sql`${t.source} in ('list', 'voters', 'nominees')`),
+}));
+
+export const smsContacts = pgTable('sms_contacts', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  groupId: uuid('group_id').references(() => smsContactGroups.id, { onDelete: 'cascade' }).notNull(),
+  phone: text('phone').notNull(), // normalised, e.g. 0241234567
+  name: text('name'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  groupPhoneUniq: uniqueIndex('sms_contacts_group_phone_uniq').on(t.groupId, t.phone),
+}));
+
+// One message sent to one or more groups. Credits are taken when it is
+// queued; those for messages the gateway refused are refunded at the end.
+export const smsBroadcasts = pgTable('sms_broadcasts', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  eventId: uuid('event_id').references(() => events.id, { onDelete: 'cascade' }).notNull(),
+  accountId: uuid('account_id').references(() => smsAccounts.id, { onDelete: 'set null' }),
+  senderType: text('sender_type').notNull(), // organiser | nominee
+  userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
+  contestantId: uuid('contestant_id').references(() => contestants.id, { onDelete: 'set null' }),
+  groupNames: jsonb('group_names').$type<string[]>().default([]).notNull(),
+  message: text('message').notNull(),
+  segments: integer('segments').notNull(),
+  recipients: integer('recipients').notNull(),
+  creditsCharged: integer('credits_charged').notNull(),
+  creditsRefunded: integer('credits_refunded').default(0).notNull(),
+  status: text('status').default('sending').notNull(),
+  sent: integer('sent').default(0).notNull(),
+  failed: integer('failed').default(0).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (t) => ({
+  eventIdx: index('sms_broadcasts_event_idx').on(t.eventId, t.createdAt),
+  contestantIdx: index('sms_broadcasts_contestant_idx').on(t.contestantId, t.createdAt),
+  senderValues: check('sms_broadcasts_sender_values', sql`${t.senderType} in ('organiser', 'nominee')`),
+  statusValues: check('sms_broadcasts_status_values', sql`${t.status} in ('sending', 'done', 'failed')`),
+}));
+
+export const smsBroadcastRecipients = pgTable('sms_broadcast_recipients', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  broadcastId: uuid('broadcast_id').references(() => smsBroadcasts.id, { onDelete: 'cascade' }).notNull(),
+  phone: text('phone').notNull(),
+  status: text('status').default('pending').notNull(),
+  error: text('error'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+}, (t) => ({
+  broadcastPhoneUniq: uniqueIndex('sms_broadcast_recipients_uniq').on(t.broadcastId, t.phone),
+  statusIdx: index('sms_broadcast_recipients_status_idx').on(t.broadcastId, t.status),
+  statusValues: check('sms_broadcast_recipients_status_values', sql`${t.status} in ('pending', 'sending', 'sent', 'failed')`),
+}));
+
+// Every change to an SMS account's balance, newest last.
+export const smsCreditLedger = pgTable('sms_credit_ledger', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  accountId: uuid('account_id').references(() => smsAccounts.id, { onDelete: 'cascade' }).notNull(),
+  change: integer('change').notNull(),
+  balanceAfter: integer('balance_after').notNull(),
+  kind: text('kind').notNull(), // purchase | adjustment | send | refund
+  requestId: uuid('request_id').references(() => smsCreditRequests.id, { onDelete: 'set null' }),
+  bundleId: uuid('bundle_id').references(() => smsBundles.id, { onDelete: 'set null' }),
+  broadcastId: uuid('broadcast_id').references(() => smsBroadcasts.id, { onDelete: 'set null' }),
+  amountPaid: doublePrecision('amount_paid'),
+  note: text('note'),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  accountIdx: index('sms_credit_ledger_account_idx').on(t.accountId, t.createdAt),
+  createdIdx: index('sms_credit_ledger_created_idx').on(t.createdAt),
+  kindValues: check('sms_credit_ledger_kind_values', sql`${t.kind} in ('purchase', 'adjustment', 'send', 'refund')`),
+}));
+
 // Public blog posts at /blog, written by super admins (Content in the admin).
 // `content` is Markdown, rendered with HTML escaped (src/lib/markdown.ts).
 export const blogPosts = pgTable('blog_posts', {

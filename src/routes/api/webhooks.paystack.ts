@@ -22,7 +22,7 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
           const { createHmac, timingSafeEqual } = await import('node:crypto');
           const { creditCardVote } = await import('../../server/paystack-credit');
           const { sendSms } = await import('../../server/sms');
-          const { paystackPayerContact } = await import('../../server/paystack-payer');
+          const { webVoterContact } = await import('../../server/paystack-payer');
 
           // Raw body must be read BEFORE any JSON parsing -- the signature is
           // computed over the exact bytes Paystack sent.
@@ -105,7 +105,7 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
               reference,
               contestantId,
               votes: Number(votes),
-              payPhone: channel === 'USSD' && metadata.phone ? metadata.phone : paystackPayerContact(data),
+              payPhone: channel === 'USSD' && metadata.phone ? metadata.phone : webVoterContact(data),
               amountKobo: amount,
               transRef: data.id ? String(data.id) : null,
               channel,

@@ -50,6 +50,13 @@ export function defaultTargetId(data: any): unknown {
 export const firstRow = (result: any) => (Array.isArray(result) ? result[0] : result)
 
 const by = (key: string) => (data: any) => field(data, key)
+/** "1 phone", "1,240 phones". */
+const plural = (n: unknown, word: string) => {
+  const v = Number(n) || 0
+  return `${v.toLocaleString('en-GH')} ${word}${v === 1 ? '' : 's'}`
+}
+/** " (500 credits)" or ''. */
+const smsCount = (n: unknown) => (n == null || !Number.isFinite(Number(n)) ? '' : ` (${plural(n, 'SMS credit')})`)
 const on = (v: unknown) => v === true || v === 'true' || v === 'on' || v === '1'
 const money = (v: unknown) => {
   const n = Number(v)
@@ -117,6 +124,54 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
     text: ({ result }) => `Set an AI flyer as the campaign flyer of nominee${result?.nomineeName ? ` "${result.nomineeName}"` : ''}`,
     meta: (_d, r) => (r?.contestantId ? { contestantId: r.contestantId } : undefined),
   },
+
+  // ---- Bulk SMS (organisers)
+  requestSmsBundleFn: {
+    action: 'sms.request', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, result }) => `Asked to buy the "${result?.bundleName ?? 'SMS'}" SMS bundle${smsCount(result?.credits)} from event${t}`,
+  },
+  cancelSmsRequestFn: { action: 'sms.request_cancel', category: 'events', text: ({ result }) => `Cancelled a request for the "${result?.bundleName ?? 'SMS'}" SMS bundle` },
+  createSmsGroupFn: {
+    action: 'sms.group_create', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `Created SMS contact group "${String(field(data, 'groupName') ?? '').slice(0, 60)}" in event${t}`,
+  },
+  renameSmsGroupFn: { action: 'sms.group_rename', category: 'events', text: ({ result }) => `Renamed SMS contact group "${result?.previous ?? ''}" to "${result?.groupName ?? ''}"` },
+  deleteSmsGroupFn: { action: 'sms.group_delete', category: 'events', text: ({ result }) => `Deleted SMS contact group "${result?.groupName ?? ''}"` },
+  setSmsGroupNomineeAccessFn: {
+    action: 'sms.group_nominee_access', category: 'events',
+    text: ({ result }) => (result?.allowed ? `Let nominees text SMS contact group "${result?.groupName ?? ''}"` : `Stopped nominees texting SMS contact group "${result?.groupName ?? ''}"`),
+  },
+  addSmsContactsFn: {
+    action: 'sms.contacts_add', category: 'events',
+    text: ({ result }) => `Added ${plural(result?.added, 'number')} to SMS contact group "${result?.groupName ?? ''}"`,
+    meta: (_d, r) => ({ groupId: r?.groupId, alreadyInGroup: r?.alreadyInGroup, invalid: r?.invalid }),
+  },
+  removeSmsContactFn: { action: 'sms.contacts_remove', category: 'events', text: ({ result }) => `Removed ${plural(result?.removed, 'number')} from SMS contact group "${result?.groupName ?? ''}"` },
+  sendEventSmsFn: {
+    action: 'sms.send', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, result }) => `Sent an SMS to ${plural(result?.recipients, 'phone')} (${(result?.groupNames ?? []).join(', ')}) in event${t}, using ${plural(result?.credits, 'SMS credit')}`,
+    meta: (_d, r) => ({ broadcastId: r?.id, credits: r?.credits }),
+  },
+
+  // ---- Bulk SMS (super admin)
+  saveSmsBundleFn: {
+    action: 'sms.bundle_save', category: 'settings', target: 'platform',
+    text: ({ data, result }) => `${field(data, 'id') ? 'Updated' : 'Created'} SMS bundle "${result?.name ?? ''}" (${plural(result?.credits, 'credit')} for ${money(result?.price)})`,
+  },
+  deleteSmsBundleFn: { action: 'sms.bundle_delete', category: 'settings', target: 'platform', text: ({ result }) => `Deleted SMS bundle "${result?.name ?? ''}"` },
+  saveSmsBillingFn: { action: 'sms.billing_save', category: 'settings', target: 'platform', text: () => 'Updated the SMS bundle payment instructions' },
+  creditSmsFn: {
+    action: 'sms.credit', category: 'finance',
+    text: ({ result }) => {
+      const n = Number(result?.credits) || 0
+      return n >= 0
+        ? `Credited ${plural(n, 'SMS credit')} to ${result?.holderName ?? 'an account'}${result?.fromRequest ? ' (bundle request)' : ''}`
+        : `Took back ${plural(-n, 'SMS credit')} from ${result?.holderName ?? 'an account'}`
+    },
+    meta: (d, r) => ({ accountId: r?.accountId, requestId: field(d, 'requestId'), balance: r?.balance }),
+  },
+  declineSmsRequestFn: { action: 'sms.request_decline', category: 'finance', text: ({ result }) => `Declined a request for the "${result?.bundleName ?? 'SMS'}" SMS bundle` },
+
   createCategoryFn: { action: 'category.create', category: 'events', target: 'category', created: true, text: ({ t }) => `Created category${t}`, meta: (d) => ({ eventId: field(d, 'eventId') }) },
   updateCategoryFn: { action: 'category.update', category: 'events', target: 'category', text: ({ t }) => `Updated category${t}` },
   deleteCategoryFn: { action: 'category.delete', category: 'events', target: 'category', text: ({ t }) => `Deleted category${t}` },
