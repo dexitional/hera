@@ -1,3 +1,5 @@
+import { normalizePhone } from '#/lib/phone';
+
 // Who paid, as Paystack reports it, for the pay_phone column of a web vote.
 //
 // Mobile money payments carry the payer's wallet number in
@@ -22,4 +24,14 @@ export function paystackPayerContact(data: any): string {
     return `${brand.toUpperCase()} ••••${last4}`;
   }
   return 'unknown';
+}
+
+/**
+ * A web vote's voter phone: the number the voter typed on our vote form,
+ * which travels in the payment's metadata (read back from Paystack's record,
+ * like the USSD flow's dialling number), normalised to 0XXXXXXXXX. Falls back
+ * to the payer above for older checkouts without it.
+ */
+export function webVoterContact(data: any): string {
+  return normalizePhone(data?.metadata?.phone) ?? paystackPayerContact(data);
 }

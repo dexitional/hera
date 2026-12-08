@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, LayoutDashboard, LogOut, Megaphone, MessagesSquare, UserRound } from "lucide-react";
+import { ChevronDown, ExternalLink, LayoutDashboard, LogOut, Megaphone, MessageSquareText, MessagesSquare, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getNomineeMeFn, nomineeSignOutFn } from "#/server/nominee-portal";
 import { useChatSummary } from "#/components/nominee/usePortalData";
@@ -19,6 +19,7 @@ const TABS: Tab[] = [
   { to: "/nominee-portal", label: "Overview", icon: LayoutDashboard, exact: true },
   { to: "/nominee-portal/share", label: "Share kit", icon: Megaphone },
   { to: "/nominee-portal/chat", label: "Chat", icon: MessagesSquare },
+  { to: "/nominee-portal/sms", label: "SMS", icon: MessageSquareText },
   { to: "/nominee-portal/profile", label: "Profile", icon: UserRound },
 ];
 
@@ -167,7 +168,7 @@ function PortalShell() {
       {/* Phone tab bar */}
       {signedIn && (
         <nav aria-label="Portal" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0b1a2e]/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden!">
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-5">
             {TABS.map((t) => {
               const active = isActive(t);
               return (

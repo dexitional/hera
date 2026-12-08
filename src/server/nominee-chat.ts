@@ -7,6 +7,7 @@ import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
 import { assertEventAccess } from './access-control';
 import { requireNominee } from './nominee-access';
 import { processImageUpload } from './image-upload';
+import { inEvent, recordNomineeActivity } from './nominee-activity';
 import {
   allowChatPost, cleanMessageBody, findChatMessage, loadChatMembers, loadChatMessages, loadChatState,
   loadChatSummary, nextCursor, SLOW_DOWN_MESSAGE,
@@ -80,6 +81,7 @@ export const postNomineeChatFn = createServerFn({ method: 'POST' })
       .insert(nomineeChatMessages)
       .values({ eventId: n.event.id, contestantId: n.contestant.id, authorType: 'nominee', body, imageUrl, createdAt: now, updatedAt: now })
       .returning({ id: nomineeChatMessages.id });
+    await recordNomineeActivity(n, 'nominee.chat_post', inEvent(imageUrl ? (body ? 'Posted a message with a photo in the nominee chat' : 'Posted a photo in the nominee chat') : 'Posted a message in the nominee chat', n), { messageId: row.id });
     return { id: row.id };
   });
 
@@ -96,6 +98,7 @@ export const deleteOwnNomineeChatFn = createServerFn({ method: 'POST' })
         .update(nomineeChatMessages)
         .set({ deletedAt: now, deletedBy: `nominee:${n.contestant.id}`, body: null, imageUrl: null, pinned: false, updatedAt: now })
         .where(eq(nomineeChatMessages.id, msg.id));
+      await recordNomineeActivity(n, 'nominee.chat_delete', inEvent('Deleted one of their messages in the nominee chat', n), { messageId: msg.id });
     }
     return { ok: true };
   });

@@ -29,3 +29,16 @@ describe('paystackPayerContact', () => {
     expect(paystackPayerContact(undefined)).toBe('unknown');
   });
 });
+
+describe('webVoterContact', () => {
+  it('records the phone the voter gave on the vote form, normalised', async () => {
+    const { webVoterContact } = await import('./paystack-payer');
+    expect(webVoterContact({ ...card, metadata: { phone: '+233 24 123 4567' } })).toBe('0241234567');
+    expect(webVoterContact({ ...momo, metadata: { phone: '0201234567' } })).toBe('0201234567');
+  });
+  it('falls back to the payer for checkouts without a usable phone', async () => {
+    const { webVoterContact } = await import('./paystack-payer');
+    expect(webVoterContact({ ...momo, metadata: {} })).toBe('0551234987');
+    expect(webVoterContact({ ...card, metadata: {} })).toBe('VISA ••••4081');
+  });
+});

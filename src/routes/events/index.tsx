@@ -62,6 +62,12 @@ function RouteComponent() {
     const matchesStatus = statusFilter === "ALL" || status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+  // Ongoing first, then upcoming, then past; newest first within each.
+  const STATUS_ORDER = { LIVE: 0, UPCOMING: 1, ENDED: 2 } as const;
+  const createdAt = (e: any) => (e.createdAt ? new Date(e.createdAt).getTime() : 0);
+  filteredEvents.sort((a: any, b: any) =>
+    STATUS_ORDER[getEventStatus(a, rightNow)] - STATUS_ORDER[getEventStatus(b, rightNow)] || createdAt(b) - createdAt(a),
+  );
 
   return (
     <div className="min-h-screen bg-[#0d1f36] text-white antialiased font-sans">

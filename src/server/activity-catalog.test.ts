@@ -85,4 +85,20 @@ describe('transfers and roles', () => {
     expect(describeCall(entry('unlockFlyerTemplateFn'), { eventId: 'e1' }, { ok: true }, 'Campus Awards')).toBe('Unlocked the flyer template of event "Campus Awards"')
     expect(describeCall(entry('deleteFlyerFn'), { id: 'f1' }, { eventTitle: 'Campus Awards' }, undefined)).toBe('Deleted an AI flyer of event "Campus Awards"')
   })
+
+  it('describes bulk SMS actions', () => {
+    expect(describeCall(entry('sendEventSmsFn'), { eventId: 'e1', message: 'secret?' }, { id: 'b1', recipients: 1240, credits: 2480, groupNames: ['Event voters', 'Campus reps'] }, 'Campus Awards'))
+      .toBe('Sent an SMS to 1,240 phones (Event voters, Campus reps) in event "Campus Awards", using 2,480 SMS credits')
+    expect(describeCall(entry('requestSmsBundleFn'), { eventId: 'e1', bundleId: 'x' }, { bundleName: 'Starter', credits: 500 }, 'Campus Awards'))
+      .toBe('Asked to buy the "Starter" SMS bundle (500 SMS credits) from event "Campus Awards"')
+    expect(describeCall(entry('creditSmsFn'), { requestId: 'r1' }, { credits: 500, holderName: 'Ama', fromRequest: true }, undefined))
+      .toBe('Credited 500 SMS credits to Ama (bundle request)')
+    expect(describeCall(entry('creditSmsFn'), { userId: 'u1', credits: -20 }, { credits: -20, holderName: 'Kofi' }, undefined)).toBe('Took back 20 SMS credits from Kofi')
+    expect(describeCall(entry('addSmsContactsFn'), new FormData(), { groupName: 'Campus reps', added: 1 }, undefined)).toBe('Added 1 number to SMS contact group "Campus reps"')
+    expect(describeCall(entry('setSmsGroupNomineeAccessFn'), { id: 'g1', allowed: true }, { groupName: 'Event voters', allowed: true }, undefined))
+      .toBe('Let nominees text SMS contact group "Event voters"')
+    expect(describeCall(entry('saveSmsBundleFn'), { name: 'Pro' }, { name: 'Pro', credits: 2000, price: 70 }, undefined)).toBe('Created SMS bundle "Pro" (2,000 credits for GH₵70.00)')
+    // The group name is not the event's name.
+    expect(labelFromCall({ eventId: 'e1', groupName: 'Campus reps' }, { id: 'g1', groupName: 'Campus reps' })).toBeUndefined()
+  })
 })

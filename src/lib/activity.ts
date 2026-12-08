@@ -1,6 +1,6 @@
 // Shared by the activity log screens, exports and the server-side recorder.
 
-export const ACTIVITY_CATEGORIES = ['auth', 'account', 'users', 'events', 'elections', 'finance', 'content', 'settings'] as const
+export const ACTIVITY_CATEGORIES = ['auth', 'account', 'users', 'events', 'nominees', 'elections', 'finance', 'content', 'settings'] as const
 export type ActivityCategory = (typeof ACTIVITY_CATEGORIES)[number]
 
 export const ACTIVITY_CATEGORY_LABELS: Record<ActivityCategory, string> = {
@@ -8,6 +8,7 @@ export const ACTIVITY_CATEGORY_LABELS: Record<ActivityCategory, string> = {
   account: 'Account',
   users: 'User management',
   events: 'Events',
+  nominees: 'Nominee portal',
   elections: 'Elections',
   finance: 'Payments & payouts',
   content: 'Content',

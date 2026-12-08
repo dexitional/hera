@@ -25,6 +25,7 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
             </div>
           </div>
           <div className="bg-slate-800/30 p-3 rounded-lg">
+            {nominee?.name && <p className="mb-1 text-sm sm:text-base font-semibold text-zinc-200 wrap-break-word">{nominee.name}</p>}
             <span className="text-xl sm:text-2xl font-bold text-white tracking-wider break-all">{nominee?.code ?? "----"}</span>
           </div>
         </div>
@@ -47,7 +48,7 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
             </div>
             <div className="flex items-start gap-3 text-zinc-300">
               <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">2</div>
-              <span className="text-sm wrap-break-word">Enter nominee code: {nominee?.code ?? "----"}</span>
+              <span className="text-sm wrap-break-word">Enter the nominee code{nominee?.name ? ` for ${nominee.name}` : ""}: {nominee?.code ?? "----"}</span>
             </div>
             <div className="flex items-start gap-3 text-zinc-300">
               <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">3</div>

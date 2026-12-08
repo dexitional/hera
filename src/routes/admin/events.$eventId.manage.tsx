@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Sliders, FolderTree, UserCheck, Coins, ArrowUpRight, Plus,
   Percent, CircleDollarSign, BarChart3, LayoutGrid, Flame, Pencil,
-  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw, WandSparkles,
+  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw, WandSparkles, MessageSquareText,
 } from "lucide-react";
 import { EventResetDialog } from "#/components/admin/EventResetDialog";
 import { EventOwnerPanel } from "#/components/admin/EventOwnerPanel";
@@ -160,6 +160,15 @@ function ManageEventConsole() {
           >
             <WandSparkles className="w-4 h-4" />
             <span className="text-[9px] font-bold uppercase tracking-wide leading-none">Flyers</span>
+          </Link>
+          <Link
+            to="/admin/events/$eventId/sms"
+            params={{ eventId: String(event.id) }}
+            title="Bulk SMS: reminders and announcements to voters, nominees and your contact lists"
+            className="flex flex-col items-center justify-center gap-2 px-3 h-14 rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+          >
+            <MessageSquareText className="w-4 h-4" />
+            <span className="text-[9px] font-bold uppercase tracking-wide leading-none">SMS</span>
           </Link>
           <Link
             to="/admin/events/$eventId/edit"

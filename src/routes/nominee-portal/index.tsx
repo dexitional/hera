@@ -2,6 +2,7 @@ import { createFileRoute, Link, redirect, useRouter } from "@tanstack/react-rout
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Clock, Copy, ExternalLink, Loader2, Megaphone, Pencil, QrCode } from "lucide-react";
 import ShareMenu from "#/components/ShareMenu";
+import { reportShare } from "#/components/nominee/reportShare";
 import { getNomineeMeFn, nomineeOpenInviteFn } from "#/server/nominee-portal";
 import { NomineeDashboard, PANEL } from "#/components/nominee/NomineeDashboard";
 import { ChatSummaryCard } from "#/components/nominee/ChatSummaryCard";
@@ -149,6 +150,7 @@ function Overview({ me }: { me: any }) {
                 url={publicUrl || undefined}
                 heading="Share your voting page"
                 align="right"
+                onShare={(channel) => reportShare("page", channel)}
                 buttonClassName="inline-flex items-center justify-center gap-2 rounded-xl bg-purple-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-900/30 transition-colors hover:bg-purple-500"
               />
               <Link to="/nominee-portal/profile" className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-200 hover:bg-white/10">

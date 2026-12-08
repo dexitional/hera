@@ -26,6 +26,11 @@ type ShareMenuProps = {
   heading?: string
   /** Which edge of the trigger the dropdown lines up with on wide screens. */
   align?: 'left' | 'right'
+  /**
+   * Called after a share goes out: a target's key ("whatsapp", "x"...),
+   * "copy" or "native" (the device's share sheet). The nominee portal logs it.
+   */
+  onShare?: (channel: string) => void
 }
 
 type Target = {
@@ -57,7 +62,7 @@ const TARGETS: Target[] = [
   { key: 'email', label: 'Email', icon: Mail, color: 'bg-slate-500', href: (u, t, ti) => `mailto:?subject=${enc(ti)}&body=${enc(`${t}\n\n${u}`)}` },
 ]
 
-export default function ShareMenu({ title, text, url, buttonClassName, heading = 'Share this nominee', align = 'left' }: ShareMenuProps) {
+export default function ShareMenu({ title, text, url, buttonClassName, heading = 'Share this nominee', align = 'left', onShare }: ShareMenuProps) {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [shareUrl, setShareUrl] = useState(url ?? '')
@@ -105,6 +110,7 @@ export default function ShareMenu({ title, text, url, buttonClassName, heading =
     try {
       await navigator.clipboard.writeText(shareUrl)
       flash(message)
+      onShare?.('copy')
       return true
     } catch {
       flash('Could not copy the link')
@@ -116,6 +122,7 @@ export default function ShareMenu({ title, text, url, buttonClassName, heading =
     try {
       await navigator.share({ title, text, url: shareUrl })
       setOpen(false)
+      onShare?.('native')
     } catch {
       // User dismissed the share sheet -- nothing to do.
     }
@@ -129,7 +136,10 @@ export default function ShareMenu({ title, text, url, buttonClassName, heading =
       return
     }
     // Desktop: copy the link, and let the anchor open the site in a new tab.
-    void copyLink(`Link copied. Paste it into ${target.appOnly!.name}.`)
+    void navigator.clipboard.writeText(shareUrl).then(
+      () => { flash(`Link copied. Paste it into ${target.appOnly!.name}.`); onShare?.(target.key) },
+      () => flash('Could not copy the link'),
+    )
   }
 
   return (
@@ -167,7 +177,11 @@ export default function ShareMenu({ title, text, url, buttonClassName, heading =
                   role="menuitem"
                   href={href}
                   {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                  onClick={(e) => (t.appOnly ? onAppOnly(e, t) : setOpen(false))}
+                  onClick={(e) => {
+                    if (t.appOnly) return onAppOnly(e, t)
+                    setOpen(false)
+                    onShare?.(t.key)
+                  }}
                   className="flex flex-col items-center gap-1.5 rounded-xl p-1.5 hover:bg-white/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400/60"
                 >
                   <span className={`w-10 h-10 rounded-full flex items-center justify-center text-white ${t.color}`}>

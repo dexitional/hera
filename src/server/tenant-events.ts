@@ -15,7 +15,7 @@ import { assertCategoryAccess, assertContestantAccess, assertEventAccess, eventO
 import { computeRevenue } from './event-revenue';
 import { loadWithdrawnByEvent } from './event-revenue-queries';
 import { buildTransactionsWorkbook, exportFilename } from './transactions-export';
-import { paystackPayerContact } from './paystack-payer';
+import { webVoterContact } from './paystack-payer';
 import { inCycle, loadSequentialCodes, paidVotesIn, resultsCycle, syncEventStructure } from './event-structure';
 import { asEventType, asVotingCycle, currentCycleFor, cycleLabel, usesCategories } from '#/lib/event-types';
 
@@ -41,6 +41,7 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
         unitPrice: events.unitPrice,
         isActive: events.isActive,
         eventType: events.eventType,
+        createdAt: events.createdAt,
         categoriesCount: sql<number>`count(distinct ${categories.id}) filter (where not ${categories.isDefault})::int`,
         nomineesCount: sql<number>`count(${contestants.id})::int`,
       })
@@ -1559,8 +1560,9 @@ export const verifyAndCastCardVoteFn = createServerFn({ method: 'POST' })
       reference,
       contestantId,
       votes: Number(votes),
-      // From Paystack's verified record, never the browser: the MoMo number, or the card used.
-      payPhone: paystackPayerContact(verifyResult.data),
+      // From Paystack's verified record, never the browser: the phone the voter
+      // gave on the vote form (in the payment's metadata), else the MoMo number or card used.
+      payPhone: webVoterContact(verifyResult.data),
       amountKobo: verifyResult.data.amount,
       transRef: verifyResult.data.id ? String(verifyResult.data.id) : null,
       channel: 'WEB',

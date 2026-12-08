@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import { AlertCircle, CreditCard, Minus, Plus, ShoppingCart } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertCircle, CreditCard, Minus, Phone, Plus, ShoppingCart } from 'lucide-react';
+import { normalizePhone } from '#/lib/phone';
 import { openPaystackCheckout } from '#/lib/paystack';
 import { verifyAndCastCardVoteFn } from '#/server/tenant-events';
 import { modalPage, wait, type ModalNominee, type ModalReceipt } from '#/lib/utils';
@@ -9,6 +10,8 @@ const MAX_VOTES = 1000;
 // can fail silently as a blank iframe). Mobile money in the same checkout
 // takes smaller amounts, so this only shows a note; it doesn't block paying.
 const MIN_CHECKOUT_AMOUNT_GHS = 1;
+// The voter's phone, remembered on this device for their next vote.
+const PHONE_KEY = 'hv_voter_phone';
 
 export default function VotePay({
   nominee,
@@ -25,6 +28,13 @@ export default function VotePay({
   });
   const [isProcessing, setIsProcessing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [phone, setPhone] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  useEffect(() => {
+    try { setPhone(localStorage.getItem(PHONE_KEY) ?? ''); } catch { /* storage blocked */ }
+  }, []);
+  const voterPhone = normalizePhone(phone);
+  const phoneError = phoneTouched && !voterPhone ? 'Enter your phone number, e.g. 024 123 4567.' : null;
 
   const unitPrice = nominee?.unitPrice ?? 0;
   const totalAmount = unitPrice * voteCount;
@@ -36,6 +46,11 @@ export default function VotePay({
 
   const handlePay = async () => {
     if (!nominee) return;
+    if (!voterPhone) {
+      setPhoneTouched(true);
+      return;
+    }
+    try { localStorage.setItem(PHONE_KEY, voterPhone); } catch { /* storage blocked */ }
     // Below the card minimum is still allowed: mobile money in the same
     // Paystack checkout accepts smaller amounts (the note above says so).
 
@@ -58,7 +73,14 @@ export default function VotePay({
         email: checkoutEmail,
         amountInKobo: Math.round(totalAmount * 100),
         currency: 'GHS',
-        metadata: { contestantId: nominee.id, votes: voteCount },
+        // The voter's phone is recorded with the vote (as USSD votes record
+        // the dialling number); the server reads it back from Paystack.
+        metadata: {
+          contestantId: nominee.id,
+          votes: voteCount,
+          phone: voterPhone,
+          custom_fields: [{ display_name: 'Voter phone', variable_name: 'voter_phone', value: voterPhone }],
+        },
       });
 
       const result: any = await verifyAndCastCardVoteFn({
@@ -133,6 +155,31 @@ export default function VotePay({
             </button>
           </div>
         </div>
+      </div>
+
+      <div className="mb-5">
+        <label htmlFor="voter-phone" className="text-sm font-medium text-white">Your phone number</label>
+        <div className={`mt-2 flex items-center gap-2 rounded-xl border bg-slate-800/30 px-3 ${phoneError ? 'border-red-500/50' : 'border-slate-600/20 focus-within:border-purple-500/40'}`}>
+          <Phone className="h-4 w-4 shrink-0 text-zinc-500" />
+          <input
+            id="voter-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            required
+            value={phone}
+            disabled={isProcessing}
+            placeholder="024 123 4567"
+            onChange={(e) => setPhone(e.target.value)}
+            onBlur={() => setPhoneTouched(true)}
+            aria-invalid={Boolean(phoneError)}
+            aria-describedby="voter-phone-hint"
+            className="w-full bg-transparent py-2.5 text-base text-white placeholder:text-zinc-600 focus:outline-none"
+          />
+        </div>
+        <p id="voter-phone-hint" className={`mt-1.5 text-xs ${phoneError ? 'text-red-300' : 'text-zinc-500'}`}>
+          {phoneError ?? 'Saved with your vote. The organiser and nominees may send you SMS updates about this event.'}
+        </p>
       </div>
 
       <div className="bg-slate-600/10 p-4 rounded-xl border border-slate-600/20 mb-5">

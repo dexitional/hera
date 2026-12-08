@@ -17,6 +17,8 @@ import { processImageUpload } from './image-upload';
 import { nomineeMediaFrom } from './nominee-media';
 import { asResultsView, loadCategoryStandings, loadOwnVotes, NOMINEE_RESULTS_VIEWS } from './nominee-dashboard';
 import { maskPhone, toSmsRecipient } from '#/lib/phone';
+import { asShareChannel, asShareItem, cleanShareDetail, describeNomineeShare, describeProfileChanges } from '#/lib/nominee-activity';
+import { firstShareReport, inEvent, recordNomineeActivity } from './nominee-activity';
 
 // Nominee portal: admin invites, nominee sign-in and profile completion.
 
@@ -119,37 +121,47 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
 /**
  * Sign in with the access code alone (it works like a password). Guessing is
  * held back by per-IP and platform-wide failure caps; see nominee-access.ts.
+ * `via` says whether the code was typed or came in an invite link (logged).
  */
+async function signInWithCode(input: unknown, via: 'code' | 'link'): Promise<{ activated: boolean }> {
+  const code = canonicalCode(input);
+  const failure = "That access code isn't valid. Check the invite you received, or ask the organiser for a new code.";
+  const ip = getClientIp(getRequest());
+  if (await isCodeSignInThrottled(ip)) {
+    throw new Error('Too many unsuccessful attempts. Please wait 15 minutes and try again.');
+  }
+  const failed = async () => {
+    await recordCodeSignInFailure(ip);
+    await recordNomineeActivity(null, 'nominee.sign_in_failed', via === 'link' ? 'Opened a nominee invite link with an invalid access code' : 'Entered an invalid nominee access code', { via });
+    return new Error(failure);
+  };
+  if (code.length !== NOMINEE_CODE_LENGTH) throw await failed();
+
+  const codeHash = hashToken(code);
+  const [row] = await db
+    .select({
+      activatedAt: nomineeAccess.activatedAt,
+      contestant: { id: contestants.id, name: contestants.name, code: contestants.code },
+      event: { id: events.id, title: events.title },
+    })
+    .from(nomineeAccess)
+    .innerJoin(contestants, eq(nomineeAccess.contestantId, contestants.id))
+    .innerJoin(categories, eq(contestants.categoryId, categories.id))
+    .innerJoin(events, eq(categories.eventId, events.id))
+    .where(eq(nomineeAccess.codeHash, codeHash));
+
+  if (!row) throw await failed();
+
+  await clearCodeSignInFailures(ip);
+  await db.update(nomineeAccess).set({ lastLoginAt: new Date() }).where(eq(nomineeAccess.contestantId, row.contestant.id));
+  issueNomineeSession(row.contestant.id, codeHash);
+  await recordNomineeActivity(row, 'nominee.sign_in', inEvent(via === 'link' ? 'Signed in to the nominee portal from an invite link' : 'Signed in to the nominee portal', row), { via });
+  return { activated: Boolean(row.activatedAt) };
+}
+
 export const nomineeSignInFn = createServerFn({ method: 'POST' })
   .middleware([arcjetMiddleware])
-  .handler(async ({ data }: any) => {
-    const code = canonicalCode(data?.code);
-    const failure = "That access code isn't valid. Check the invite you received, or ask the organiser for a new code.";
-    const ip = getClientIp(getRequest());
-    if (await isCodeSignInThrottled(ip)) {
-      throw new Error('Too many unsuccessful attempts. Please wait 15 minutes and try again.');
-    }
-    if (code.length !== NOMINEE_CODE_LENGTH) {
-      await recordCodeSignInFailure(ip);
-      throw new Error(failure);
-    }
-
-    const codeHash = hashToken(code);
-    const [row] = await db
-      .select({ contestantId: nomineeAccess.contestantId, activatedAt: nomineeAccess.activatedAt })
-      .from(nomineeAccess)
-      .where(eq(nomineeAccess.codeHash, codeHash));
-
-    if (!row) {
-      await recordCodeSignInFailure(ip);
-      throw new Error(failure);
-    }
-
-    await clearCodeSignInFailures(ip);
-    await db.update(nomineeAccess).set({ lastLoginAt: new Date() }).where(eq(nomineeAccess.contestantId, row.contestantId));
-    issueNomineeSession(row.contestantId, codeHash);
-    return { activated: Boolean(row.activatedAt) };
-  });
+  .handler(async ({ data }: any) => signInWithCode(data?.code, data?.via === 'link' ? 'link' : 'code'));
 
 /**
  * Opening an invite link: make sure this device is signed in as the nominee
@@ -165,12 +177,14 @@ export const nomineeOpenInviteFn = createServerFn({ method: 'POST' })
     if (current && code.length === NOMINEE_CODE_LENGTH && safeEqual(current.access.codeHash, hashToken(code))) {
       return { activated: Boolean(current.access.activatedAt), switched: false };
     }
-    const result = await nomineeSignInFn({ data: { code } } as any);
+    const result = await signInWithCode(code, 'link');
     return { activated: result.activated, switched: true };
   });
 
 export const nomineeSignOutFn = createServerFn({ method: 'POST' }).handler(async () => {
+  const n = await currentNominee();
   clearNomineeSession();
+  if (n) await recordNomineeActivity(n, 'nominee.sign_out', inEvent('Signed out of the nominee portal', n));
   return { ok: true };
 });
 
@@ -224,6 +238,14 @@ export const updateNomineeProfileFn = createServerFn({ method: 'POST' })
     if (!imageUrl && !n.contestant.imageUrl) throw new Error('Please add a photo of yourself.');
     const media = await nomineeMediaFrom(data);
 
+    // What changed, for the activity log.
+    const changes: string[] = [];
+    if (name !== n.contestant.name) changes.push('name');
+    if (usesTagline && tagline !== (n.contestant.tagline ?? '')) changes.push('tagline');
+    if (imageUrl) changes.push('new photo');
+    if (media.flyerUrl !== undefined && media.flyerUrl !== n.contestant.flyerUrl) changes.push(media.flyerUrl ? 'new flyer' : 'removed flyer');
+    if (media.introVideoUrl !== undefined && media.introVideoUrl !== n.contestant.introVideoUrl) changes.push(media.introVideoUrl ? 'new intro video' : 'removed intro video');
+
     await db.transaction(async (tx) => {
       await tx
         .update(contestants)
@@ -233,6 +255,15 @@ export const updateNomineeProfileFn = createServerFn({ method: 'POST' })
         await tx.update(nomineeAccess).set({ activatedAt: new Date() }).where(eq(nomineeAccess.contestantId, n.contestant.id));
       }
     });
+    const firstTime = !n.access.activatedAt;
+    if (firstTime || changes.length) {
+      await recordNomineeActivity(
+        { ...n, contestant: { ...n.contestant, name } },
+        'nominee.profile_update',
+        inEvent(describeProfileChanges(changes, firstTime), n),
+        { changes, ...(changes.includes('name') && { previousName: n.contestant.name }) },
+      );
+    }
     return { ok: true };
   });
 
@@ -350,3 +381,21 @@ export const getNomineePhotoFn = createServerFn({ method: 'GET' }).handler(async
     return { dataUrl: null };
   }
 });
+
+/**
+ * The portal reports each share (poster downloaded, link sent to WhatsApp,
+ * caption copied...) for the activity log. Fire and forget: it never fails
+ * the share, and a repeat of the same share within 30 seconds isn't logged.
+ */
+export const logNomineeShareFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware])
+  .handler(async ({ data }: any) => {
+    const n = await currentNominee();
+    const item = asShareItem(data?.item);
+    const channel = asShareChannel(data?.channel);
+    if (!n || !item || !channel) return { ok: false };
+    const detail = item === 'caption' ? cleanShareDetail(data?.detail) : undefined;
+    if (!(await firstShareReport(n.contestant.id, `${item}:${channel}:${detail ?? ''}`))) return { ok: true };
+    await recordNomineeActivity(n, 'nominee.share', inEvent(describeNomineeShare(item, channel, detail), n), { item, channel, ...(detail && { detail }) });
+    return { ok: true };
+  });
