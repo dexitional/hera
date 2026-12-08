@@ -4,6 +4,8 @@
 // (see src/routes/api/webhooks.paystack.ts). This module intentionally has no
 // createServerFn exports mixed in -- see paystack-credit.ts for why that matters.
 
+import { paystackSplit } from '#/lib/paystack-split';
+
 export type MomoProvider = 'mtn' | 'atl' | 'vod';
 
 /** Maps a Ghanaian MSISDN prefix to the mobile network operator code Paystack expects. */
@@ -50,6 +52,7 @@ export async function initiateMomoCharge(params: InitiateMomoChargeParams): Prom
       currency,
       mobile_money: { phone, provider },
       metadata,
+      ...paystackSplit(process.env.PAYSTACK_SUBACCOUNT || process.env.VITE_PAYSTACK_SUBACCOUNT),
     }),
   });
 
