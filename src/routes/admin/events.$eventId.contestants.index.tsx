@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { NomineeInviteDialog, type InviteTarget } from "#/components/admin/NomineeInviteDialog";
 import { NomineeImportDialog } from "#/components/admin/NomineeImportDialog";
+import { NomineePreviewDialog } from "#/components/admin/NomineePreviewDialog";
 import { deleteContestantFn, getContestantsFn } from "#/server/tenant-events";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TableSkeleton } from "#/components/ui/skeleton";
@@ -69,6 +70,8 @@ function ContestantsDirectory() {
     tagline: r.contestants?.tagline,
     order: r.contestants?.order,
     imageUrl: r.contestants?.imageUrl,
+    flyerUrl: r.contestants?.flyerUrl ?? null,
+    introVideoUrl: r.contestants?.introVideoUrl ?? null,
     code: r.contestants?.code,
     phone: r.contestants?.phone ?? null,
     categoryName: r.categories?.name,
@@ -77,6 +80,9 @@ function ContestantsDirectory() {
   }));
   const [inviteTarget, setInviteTarget] = useState<InviteTarget | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  // The nominee shown in the photo preview (an index into this page's list).
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  useEffect(() => setPreviewIndex(null), [page, debouncedSearchQuery, selectedCategoryFilter]);
 
   const uniqueCategories = ["ALL", ...(data?.categoryNames ?? [])];
   const withCategories = data?.withCategories !== false;
@@ -218,12 +224,18 @@ function ContestantsDirectory() {
             </thead>
             <tbody className="divide-y divide-zinc-900 text-sm">
               {contestants.length > 0 ? (
-                contestants.map((contestant: any) => (
+                contestants.map((contestant: any, rowIndex: number) => (
                   <tr key={contestant.id} className="hover:bg-zinc-900/20 transition-colors group">
 
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewIndex(rowIndex)}
+                          title={contestant.flyerUrl ? "View photo, flyer and details" : "View photo and details"}
+                          aria-label={`View ${contestant.name}'s photo and details`}
+                          className="relative w-10 h-10 rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center shrink-0 cursor-zoom-in hover:ring-2 hover:ring-purple-500/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 transition-shadow"
+                        >
                           {contestant.imageUrl ? (
                             <img
                               src={contestant.imageUrl}
@@ -236,7 +248,8 @@ function ContestantsDirectory() {
                           ) : (
                             <User className="w-4 h-4 text-zinc-600" />
                           )}
-                        </div>
+                          {contestant.flyerUrl && <span aria-hidden className="absolute bottom-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-purple-400 ring-1 ring-zinc-900" />}
+                        </button>
                         <div className="flex flex-col">
                           <span className="font-semibold text-white tracking-wide">{contestant.name}</span>
                           <span className="text-[11px] text-zinc-500 mt-0.5 line-clamp-1 max-w-xs">{contestant.tagline}</span>
@@ -402,6 +415,14 @@ function ContestantsDirectory() {
 
       <NomineeInviteDialog target={inviteTarget} onClose={() => setInviteTarget(null)} />
       <NomineeImportDialog eventId={eventId} open={importOpen} onClose={() => setImportOpen(false)} />
+      <NomineePreviewDialog
+        eventId={eventId}
+        nominees={contestants}
+        index={previewIndex}
+        withCategories={withCategories}
+        onIndexChange={setPreviewIndex}
+        onClose={() => setPreviewIndex(null)}
+      />
     </div>
   );
 }
