@@ -1,6 +1,9 @@
+import { paystackSplit } from './paystack-split';
+
 const PAYSTACK_INLINE_SRC = 'https://js.paystack.co/v1/inline.js';
 
 export const PAYSTACK_PUBLIC_KEY: string = import.meta.env.VITE_PAYSTACK_PUBLIC_KEY || '';
+const PAYSTACK_SUBACCOUNT: string = import.meta.env.VITE_PAYSTACK_SUBACCOUNT || '';
 
 let inlineScriptPromise: Promise<void> | null = null;
 
@@ -43,6 +46,7 @@ export async function openPaystackCheckout(params: PaystackCheckoutParams): Prom
       amount: params.amountInKobo,
       currency: params.currency || 'GHS',
       metadata: params.metadata || {},
+      ...paystackSplit(PAYSTACK_SUBACCOUNT),
       callback: (response: any) => {
         resolve({ reference: response.reference });
       },
