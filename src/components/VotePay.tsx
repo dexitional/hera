@@ -208,7 +208,11 @@ export default function VotePay({
       {errorMessage && (
         <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/20 rounded-xl p-3 mb-4 text-xs text-red-300">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>{errorMessage}</span>
+          <span>
+            {errorMessage}{' '}
+            If money left your account, don't pay again:{' '}
+            <a href="/vote/verify" className="font-semibold text-purple-300 underline-offset-2 hover:underline">verify your vote</a> with the payment reference on your receipt.
+          </span>
         </div>
       )}
 

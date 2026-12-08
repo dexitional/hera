@@ -22,6 +22,7 @@ import { Route as NomineePortalIndexRouteImport } from './routes/nominee-portal/
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as VoteVerifyRouteImport } from './routes/vote/verify'
 import { Route as VoteElectionRouteImport } from './routes/vote/election'
 import { Route as VoteCastRouteImport } from './routes/vote/cast'
 import { Route as NomineePortalSmsRouteImport } from './routes/nominee-portal/sms'
@@ -164,6 +165,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AdminRouteRoute,
+} as any)
+const VoteVerifyRoute = VoteVerifyRouteImport.update({
+  id: '/vote/verify',
+  path: '/vote/verify',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const VoteElectionRoute = VoteElectionRouteImport.update({
   id: '/vote/election',
@@ -610,6 +616,7 @@ export interface FileRoutesByFullPath {
   '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
+  '/vote/verify': typeof VoteVerifyRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
@@ -700,6 +707,7 @@ export interface FileRoutesByTo {
   '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
+  '/vote/verify': typeof VoteVerifyRoute
   '/admin': typeof AdminIndexRoute
   '/blog': typeof BlogIndexRoute
   '/events': typeof EventsIndexRoute
@@ -793,6 +801,7 @@ export interface FileRoutesById {
   '/nominee-portal/sms': typeof NomineePortalSmsRoute
   '/vote/cast': typeof VoteCastRoute
   '/vote/election': typeof VoteElectionRoute
+  '/vote/verify': typeof VoteVerifyRoute
   '/admin/': typeof AdminIndexRoute
   '/blog/': typeof BlogIndexRoute
   '/events/': typeof EventsIndexRoute
@@ -887,6 +896,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
+    | '/vote/verify'
     | '/admin/'
     | '/blog/'
     | '/events/'
@@ -977,6 +987,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
+    | '/vote/verify'
     | '/admin'
     | '/blog'
     | '/events'
@@ -1069,6 +1080,7 @@ export interface FileRouteTypes {
     | '/nominee-portal/sms'
     | '/vote/cast'
     | '/vote/election'
+    | '/vote/verify'
     | '/admin/'
     | '/blog/'
     | '/events/'
@@ -1155,6 +1167,7 @@ export interface RootRouteChildren {
   BlogSlugRoute: typeof BlogSlugRoute
   VoteCastRoute: typeof VoteCastRoute
   VoteElectionRoute: typeof VoteElectionRoute
+  VoteVerifyRoute: typeof VoteVerifyRoute
   BlogIndexRoute: typeof BlogIndexRoute
   EventsIndexRoute: typeof EventsIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -1260,6 +1273,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRouteRoute
+    }
+    '/vote/verify': {
+      id: '/vote/verify'
+      path: '/vote/verify'
+      fullPath: '/vote/verify'
+      preLoaderRoute: typeof VoteVerifyRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/vote/election': {
       id: '/vote/election'
@@ -1994,6 +2014,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogSlugRoute: BlogSlugRoute,
   VoteCastRoute: VoteCastRoute,
   VoteElectionRoute: VoteElectionRoute,
+  VoteVerifyRoute: VoteVerifyRoute,
   BlogIndexRoute: BlogIndexRoute,
   EventsIndexRoute: EventsIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

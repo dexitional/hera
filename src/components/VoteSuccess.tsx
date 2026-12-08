@@ -37,6 +37,14 @@ export default function VoteSuccess({
           </div>
         )}
 
+        {receipt?.reference && (
+          <p className="-mt-3 mb-6 text-xs text-zinc-500">
+            Keep the reference. You can{' '}
+            <a href={`/vote/verify?ref=${encodeURIComponent(receipt.reference)}`} className="font-semibold text-purple-300 hover:text-purple-200">verify this vote</a>{' '}
+            anytime.
+          </p>
+        )}
+
         <DialogClose asChild>
           <button
             className="px-6 py-2.5 bg-zinc-800 text-white rounded-xl hover:bg-zinc-700 transition-colors text-sm font-medium"
