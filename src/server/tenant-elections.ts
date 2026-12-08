@@ -98,7 +98,7 @@ export const getElectionDataFn = createServerFn({ method: 'GET' }).middleware([a
 export const getActiveElectionsFn = createServerFn({ method: 'GET' }).middleware([arcjetMiddleware]).handler(
   async ({ data }: any) => {
     const page = Math.max(Number(data?.page) || 1, 1);
-    const pageSize = 8;
+    const pageSize = 12; // three rows of four cards
     const offsetValue = (page - 1) * pageSize;
 
     const baseCondition = and(
@@ -107,7 +107,20 @@ export const getActiveElectionsFn = createServerFn({ method: 'GET' }).middleware
     );
 
     const [rows, [countResult]] = await Promise.all([
-      db.select()
+      // Public listing: display fields only. Never expose publicToken, adminId
+      // or billing columns to anonymous callers (as getElectionByTagFn).
+      db.select({
+        id: elections.id,
+        tag: elections.tag,
+        title: elections.title,
+        description: elections.description,
+        startAt: elections.startAt,
+        endAt: elections.endAt,
+        imageUrl: elections.imageUrl,
+        authMode: elections.authMode,
+        status: elections.status,
+        createdAt: elections.createdAt,
+      })
         .from(elections)
         .where(baseCondition)
         // Currently live elections (started, and inside their voting window) surface
