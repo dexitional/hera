@@ -50,6 +50,12 @@ export default function Footer() {
                 </a>
               </li>
               <li>
+                <a className="text-sm sm:text-base text-zinc-400 hover:text-white transition-colors duration-300 flex items-center gap-2 sm:gap-3" href="/vote/verify">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true"><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16l-3 -2l-2 2l-2 -2l-2 2l-2 -2l-3 2"></path><path d="M9 11l2 2l4 -4"></path></svg>
+                  Verify a Vote
+                </a>
+              </li>
+              <li>
                 <a className="text-sm sm:text-base text-zinc-400 hover:text-white transition-colors duration-300 flex items-center gap-2 sm:gap-3" href="/auth/signup">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-users w-4 h-4 sm:w-5 sm:h-5"><path d="M5 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"></path><path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path><path d="M21 21v-2a4 4 0 0 0 -3 -3.85"></path></svg>
                   Create Account
