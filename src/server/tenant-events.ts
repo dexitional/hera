@@ -711,6 +711,49 @@ export const getContestantFn = createServerFn({ method: 'GET' }).middleware([arc
   }
 );
 
+/**
+ * A nominee's vote figures for the admin's nominee preview: paid votes and
+ * money (refunds excluded), payments, distinct voters, the last vote, and
+ * where they stand in their category (all-time paid votes).
+ */
+export const getContestantVoteSummaryFn = createServerFn({ method: 'GET' }).middleware([authMiddleware]).handler(
+  async ({ context, data: contestantId }: any) => {
+    await assertContestantAccess(context?.user, contestantId);
+    const [[mine], [me]] = await Promise.all([
+      db
+        .select({
+          votes: sql<number>`coalesce(sum(${eventTransactions.votes}), 0)::int`,
+          amount: sql<number>`coalesce(sum(${eventTransactions.payAmount}), 0)::float`,
+          payments: sql<number>`count(*)::int`,
+          voters: sql<number>`count(distinct ${eventTransactions.payPhone})::int`,
+          lastVoteAt: sql<string | null>`max(${eventTransactions.createdAt})`,
+        })
+        .from(eventTransactions)
+        .where(and(eq(eventTransactions.contestantId, contestantId), eq(eventTransactions.payStatus, true))),
+      db.select({ categoryId: contestants.categoryId }).from(contestants).where(eq(contestants.id, contestantId)),
+    ]);
+    // Everyone in the category, with their paid votes, for the rank.
+    const standings = me
+      ? await db
+          .select({ id: contestants.id, votes: sql<number>`coalesce(sum(${eventTransactions.votes}) filter (where ${eventTransactions.payStatus}), 0)::int` })
+          .from(contestants)
+          .leftJoin(eventTransactions, eq(eventTransactions.contestantId, contestants.id))
+          .where(eq(contestants.categoryId, me.categoryId))
+          .groupBy(contestants.id)
+      : [];
+    const votes = Number(mine?.votes ?? 0);
+    return {
+      votes,
+      amount: Number(mine?.amount ?? 0),
+      payments: Number(mine?.payments ?? 0),
+      voters: Number(mine?.voters ?? 0),
+      lastVoteAt: mine?.lastVoteAt ? new Date(mine.lastVoteAt).toISOString() : null,
+      // Ties share a place: 1 + how many have more votes.
+      rank: { position: 1 + standings.filter((s) => Number(s.votes) > votes).length, of: standings.length },
+    };
+  }
+);
+
 /** The nominee form's optional phone: null when blank, an error when it isn't a phone number. */
 function nomineePhoneFrom(data: FormData): string | null {
   const raw = String(data.get('phone') ?? '').trim();
