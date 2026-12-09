@@ -89,9 +89,10 @@ function EventSms() {
             templates={templates}
             balance={data.account.balance}
             smsReady={data.smsReady}
+            history={data.broadcasts as any}
             emptyGroups="No contact groups yet."
-            onQuote={(groupIds, message) => quoteEventSmsFn({ data: { eventId, groupIds, message } } as any) as Promise<SmsQuote>}
-            onSend={(groupIds, message) => sendEventSmsFn({ data: { eventId, groupIds, message } } as any) as Promise<SmsQuote>}
+            onQuote={(groupIds, message, portions) => quoteEventSmsFn({ data: { eventId, groupIds, message, portions } } as any) as Promise<SmsQuote>}
+            onSend={(groupIds, message, portions) => sendEventSmsFn({ data: { eventId, groupIds, message, portions } } as any) as Promise<SmsQuote>}
             onSent={refresh}
           />
           <BroadcastList panel={PANEL} broadcasts={data.broadcasts as any} showSender />

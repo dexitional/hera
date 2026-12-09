@@ -1,0 +1,1 @@
+ALTER TABLE "sms_broadcasts" ADD COLUMN "portions" jsonb DEFAULT '{}'::jsonb NOT NULL;

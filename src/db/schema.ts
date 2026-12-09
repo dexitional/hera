@@ -456,6 +456,9 @@ export const smsBroadcasts = pgTable('sms_broadcasts', {
   userId: text('user_id').references(() => user.id, { onDelete: 'set null' }),
   contestantId: uuid('contestant_id').references(() => contestants.id, { onDelete: 'set null' }),
   groupNames: jsonb('group_names').$type<string[]>().default([]).notNull(),
+  // Part of a group only (lib/campaigns.ts portions), by group id:
+  // { kind: 'batches' | 'percent', ..., total, name }. Missing = the whole group.
+  portions: jsonb('portions').$type<Record<string, any>>().default({}).notNull(),
   message: text('message').notNull(),
   segments: integer('segments').notNull(),
   recipients: integer('recipients').notNull(),

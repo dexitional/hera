@@ -4,6 +4,8 @@ import {
 } from 'lucide-react'
 import moment from 'moment'
 import { formatMoney } from '#/lib/money'
+import PortionPicker from '#/components/PortionPicker'
+import { portionLabel, portionProblem, portionSize, type AudiencePortion } from '#/lib/campaigns'
 import {
   CONTACT_SOURCE_LABELS, formatCredits, MAX_SMS_SEGMENTS, smsCredits, smsLength, smsMessageProblem, toPlainSms,
   type ContactSource, type SmsTemplate,
@@ -169,20 +171,25 @@ export function CreditsPanel({ panel, balance, bundles, instructions, requests, 
 // ---------------------------------------------------------------------------
 
 export type SendGroup = { id: string; name: string; source: string; size: number }
-export type SmsQuote = { recipients: number; segments: number; credits: number }
+export type SmsQuote = { recipients: number; segments: number; credits: number; people?: Record<string, number>; copyTo?: string | null }
+/** Part of a group only, by group id (missing = the whole group). */
+export type GroupPortions = Record<string, AudiencePortion>
 
-export function SmsComposer({ panel, groups, templates, balance, smsReady, emptyGroups, onQuote, onSend, onSent }: {
+export function SmsComposer({ panel, groups, templates, balance, smsReady, emptyGroups, history = [], onQuote, onSend, onSent }: {
   panel: string
   groups: SendGroup[]
   templates: (SmsTemplate & { group?: string })[]
   balance: number
   smsReady: boolean
   emptyGroups: React.ReactNode
-  onQuote: (groupIds: string[], message: string) => Promise<SmsQuote>
-  onSend: (groupIds: string[], message: string) => Promise<SmsQuote>
+  /** Recent sent messages: their portions mark batches already sent to a group. */
+  history?: BroadcastRow[]
+  onQuote: (groupIds: string[], message: string, portions: GroupPortions) => Promise<SmsQuote>
+  onSend: (groupIds: string[], message: string, portions: GroupPortions) => Promise<SmsQuote>
   onSent?: () => void
 }) {
   const [selected, setSelected] = useState<string[]>([])
+  const [portions, setPortions] = useState<GroupPortions>({})
   const [message, setMessage] = useState('')
   const [quote, setQuote] = useState<SmsQuote | null>(null)
   const [quoting, setQuoting] = useState(false)
@@ -196,7 +203,10 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
   const changedChars = plain !== message.trim() ? smsLength(message).unicodeChars : []
   const len = smsLength(plain)
   const problem = message.trim() ? smsMessageProblem(plain) : null
-  const roughPhones = groups.filter((g) => selected.includes(g.id)).reduce((n, g) => n + g.size, 0)
+  // Portions of groups that are still ticked.
+  const chosenPortions = useMemo(() => Object.fromEntries(Object.entries(portions).filter(([id]) => selected.includes(id))), [portions, selected])
+  const roughPhones = groups.filter((g) => selected.includes(g.id)).reduce((n, g) => n + portionSize(chosenPortions[g.id], g.size), 0)
+  const portionIssue = groups.filter((g) => selected.includes(g.id)).map((g) => portionProblem(chosenPortions[g.id], `"${g.name}"`)).find(Boolean) ?? null
 
   // The exact count (numbers in more than one group count once) comes from the server.
   useEffect(() => {
@@ -205,26 +215,26 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
     let cancelled = false
     setQuoting(true)
     const t = setTimeout(() => {
-      onQuote(selected, message)
+      onQuote(selected, message, chosenPortions)
         .then((q) => { if (!cancelled) setQuote(q) })
         .catch(() => { if (!cancelled) setQuote(null) })
         .finally(() => { if (!cancelled) setQuoting(false) })
     }, 350)
     return () => { cancelled = true; clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected.join(','), message])
+  }, [selected.join(','), message, JSON.stringify(chosenPortions)])
 
   const recipients = quote?.recipients ?? roughPhones
   const credits = smsCredits(len.segments, recipients)
   const short = credits > balance
-  const canSend = smsReady && selected.length > 0 && Boolean(message.trim()) && !problem && recipients > 0 && !short && !quoting
+  const canSend = smsReady && selected.length > 0 && Boolean(message.trim()) && !problem && !portionIssue && recipients > 0 && !short && !quoting
 
   const send = async () => {
     setSending(true); setError(null)
     try {
-      const r = await onSend(selected, message)
-      setSent(`Sending to ${r.recipients.toLocaleString('en-GH')} phone${r.recipients === 1 ? '' : 's'}. ${formatCredits(r.credits)} used; any that fail are refunded.`)
-      setMessage(''); setSelected([]); setConfirming(false)
+      const r = await onSend(selected, message, chosenPortions)
+      setSent(`Sending to ${r.recipients.toLocaleString('en-GH')} phone${r.recipients === 1 ? '' : 's'}${r.copyTo ? ', including a copy to your phone' : ''}. ${formatCredits(r.credits)} used; any that fail are refunded.`)
+      setMessage(''); setSelected([]); setPortions({}); setConfirming(false)
       onSent?.()
     } catch (e) {
       setError(errorText(e))
@@ -279,6 +289,17 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
             })}
           </div>
         )}
+        {groups.filter((g) => selected.includes(g.id)).map((g) => (
+          <PortionPicker
+            key={g.id}
+            id={g.id}
+            label={g.name}
+            people={quote?.people?.[g.id] ?? g.size}
+            portion={portions[g.id]}
+            setPortion={(p) => setPortions((all) => { const next = { ...all }; if (p) next[g.id] = p; else delete next[g.id]; return next })}
+            previous={history.filter((b) => b.portions?.[g.id] && b.status !== 'failed').map((b) => ({ portion: b.portions![g.id], at: b.createdAt }))}
+          />
+        ))}
       </div>
 
       {/* 2. Templates */}
@@ -324,6 +345,7 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
         </p>
       )}
       {problem && <p className="text-xs text-rose-400">{problem}</p>}
+      {!problem && portionIssue && <p className="text-xs text-rose-400">{portionIssue}</p>}
 
       {/* Cost */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
@@ -333,6 +355,7 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
               {quoting && <Loader2 className="mr-1 inline h-3 w-3 animate-spin" />}
               <b className="text-white">{recipients.toLocaleString('en-GH')}</b> phone{recipients === 1 ? '' : 's'} × <b className="text-white">{len.segments || '–'}</b> page{len.segments === 1 ? '' : 's'} = <b className="text-white">{formatCredits(credits)}</b>
               <span className="text-zinc-500"> · you have {balance.toLocaleString('en-GH')}</span>
+              {quote?.copyTo && <span className="block text-[11px] text-zinc-400" data-copy-note>Includes a copy to your own phone ({quote.copyTo}).</span>}
             </>
           )}
         </p>
@@ -364,7 +387,7 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
 // ---------------------------------------------------------------------------
 
 export type BroadcastRow = {
-  id: string; senderType: string; senderName?: string | null; groupNames: string[]; message: string; segments: number
+  id: string; senderType: string; senderName?: string | null; groupNames: string[]; portions?: Record<string, AudiencePortion & { name?: string }>; message: string; segments: number
   recipients: number; creditsCharged: number; creditsRefunded: number; status: string; sent: number; failed: number
   createdAt: string | Date; completedAt: string | Date | null
 }
@@ -387,6 +410,7 @@ export function BroadcastList({ panel, broadcasts, showSender }: { panel: string
                     {moment.utc(b.createdAt).format('D MMM YYYY, HH:mm [GMT]')}
                     {showSender && <> · {b.senderType === 'nominee' ? 'Nominee ' : ''}<b className="text-zinc-300">{b.senderName ?? (b.senderType === 'nominee' ? 'a nominee' : 'Organiser')}</b></>}
                     {' '}· to {b.groupNames.join(', ')}
+                    {Object.values(b.portions ?? {}).map((p, i) => <span key={i} className="block text-zinc-400">{p.name ? `${p.name}: ` : ''}{portionLabel(p)}</span>)}
                   </span>
                   <StatusPill status={b.status} />
                 </div>

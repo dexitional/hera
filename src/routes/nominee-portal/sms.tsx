@@ -68,9 +68,10 @@ function NomineeSms() {
               templates={templates}
               balance={data.balance}
               smsReady={data.smsReady}
+              history={data.broadcasts as any}
               emptyGroups="Your organiser hasn't opened any contact groups to nominees yet. Ask them to allow one (for example, the event's voters)."
-              onQuote={(groupIds, message) => quoteNomineeSmsFn({ data: { groupIds, message } } as any) as Promise<SmsQuote>}
-              onSend={(groupIds, message) => sendNomineeSmsFn({ data: { groupIds, message } } as any) as Promise<SmsQuote>}
+              onQuote={(groupIds, message, portions) => quoteNomineeSmsFn({ data: { groupIds, message, portions } } as any) as Promise<SmsQuote>}
+              onSend={(groupIds, message, portions) => sendNomineeSmsFn({ data: { groupIds, message, portions } } as any) as Promise<SmsQuote>}
               onSent={refresh}
             />
           </Reveal>

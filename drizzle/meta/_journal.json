@@ -288,6 +288,13 @@
       "when": 1796844528348,
       "tag": "0040_utc_timestamps",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796855514030,
+      "tag": "0041_sms_portions",
+      "breakpoints": true
     }
   ]
 }
