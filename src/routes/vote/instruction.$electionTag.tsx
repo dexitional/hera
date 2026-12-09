@@ -9,6 +9,7 @@ import {
 import moment from 'moment'
 import { useEffect, useState } from 'react'
 import { electionPhase, shortDuration, type ElectionPhase } from '#/lib/election-phase'
+import { useNow } from '#/lib/use-now'
 
 const electionQueryOptions = (tag: any) => ({
   queryKey: ['election-page', tag],
@@ -250,16 +251,6 @@ function ReceiptVisual() {
 // ==========================================
 
 type Mode = 'credential' | 'otp' | 'google'
-
-/** The current time, refreshed every 30 seconds so the countdown stays true. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 30_000)
-    return () => window.clearInterval(t)
-  }, [])
-  return now
-}
 
 const PHASE_LOOK: Record<ElectionPhase, { label: string; chip: string; dot: string }> = {
   live: { label: 'Voting is open', chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30', dot: 'bg-emerald-500' },

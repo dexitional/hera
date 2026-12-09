@@ -10,7 +10,7 @@ const searchSchema = z.object({
 })
 
 const electionsQueryOptions = (tag: any) => ({
-  queryKey: ['election-page',],
+  queryKey: ['election-page', tag],
   queryFn: () => getElectionByTagFn({ data: tag }),
 })
 
