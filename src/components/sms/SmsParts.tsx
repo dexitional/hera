@@ -191,8 +191,11 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState<string | null>(null)
 
-  const len = smsLength(message.trim())
-  const problem = message.trim() ? smsMessageProblem(message) : null
+  // Messages are sent as plain text, so count (and charge) that version.
+  const plain = toPlainSms(message)
+  const changedChars = plain !== message.trim() ? smsLength(message).unicodeChars : []
+  const len = smsLength(plain)
+  const problem = message.trim() ? smsMessageProblem(plain) : null
   const roughPhones = groups.filter((g) => selected.includes(g.id)).reduce((n, g) => n + g.size, 0)
 
   // The exact count (numbers in more than one group count once) comes from the server.
@@ -306,21 +309,18 @@ export function SmsComposer({ panel, groups, templates, balance, smsReady, empty
         <span>
           {len.characters} character{len.characters === 1 ? '' : 's'} · {len.segments} SMS page{len.segments === 1 ? '' : 's'}
           {len.segments > 0 && ` · ${len.remaining} left on this page`}
-          {len.encoding === 'Unicode' && ' · special characters'}
         </span>
         <span>Up to {MAX_SMS_SEGMENTS} pages</span>
       </div>
-      {len.encoding === 'Unicode' && (
+      {changedChars.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>
-            {len.unicodeChars.map((c) => `"${c}"`).join(' ')} {len.unicodeChars.length === 1 ? 'makes' : 'make'} each page hold only 70 characters, so this message costs more.
+            SMS is sent as plain text: {changedChars.map((c) => `"${c}"`).join(' ')} will be changed or left out.
           </span>
-          {toPlainSms(message) !== message && (
-            <button type="button" onClick={() => setMessage(toPlainSms(message))} className="inline-flex items-center gap-1 rounded-md border border-amber-800 px-2 py-0.5 font-semibold hover:bg-amber-900/30">
-              <Wand2 className="h-3 w-3" /> Use plain characters
-            </button>
-          )}
+          <button type="button" onClick={() => setMessage(plain)} className="inline-flex items-center gap-1 rounded-md border border-amber-800 px-2 py-0.5 font-semibold hover:bg-amber-900/30">
+            <Wand2 className="h-3 w-3" /> Show what will be sent
+          </button>
         </p>
       )}
       {problem && <p className="text-xs text-rose-400">{problem}</p>}
