@@ -239,6 +239,13 @@
       "when": 1796806193966,
       "tag": "0033_event_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796809780907,
+      "tag": "0034_campaigns",
+      "breakpoints": true
     }
   ]
 }

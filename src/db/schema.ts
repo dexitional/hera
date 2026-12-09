@@ -479,6 +479,59 @@ export const smsBroadcastRecipients = pgTable('sms_broadcast_recipients', {
   statusValues: check('sms_broadcast_recipients_status_values', sql`${t.status} in ('pending', 'sending', 'sent', 'failed')`),
 }));
 
+// Marketing campaigns a super admin sends to signed-up users, election
+// voters, event voters and nominees, by SMS and/or email (see
+// server/campaigns.ts). Each recipient row is one address on one channel.
+export const campaigns = pgTable('campaigns', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  name: text('name').notNull(),
+  channels: jsonb('channels').$type<string[]>().default([]).notNull(), // sms | email
+  audiences: jsonb('audiences').$type<string[]>().default([]).notNull(), // users | election_voters | event_voters | nominees
+  smsMessage: text('sms_message'),
+  emailSubject: text('email_subject'),
+  emailBody: text('email_body'),
+  status: text('status').default('sending').notNull(),
+  recipients: integer('recipients').default(0).notNull(),
+  sent: integer('sent').default(0).notNull(),
+  failed: integer('failed').default(0).notNull(),
+  skipped: integer('skipped').default(0).notNull(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+}, (t) => ({
+  createdIdx: index('campaigns_created_idx').on(t.createdAt),
+  statusValues: check('campaigns_status_values', sql`${t.status} in ('sending', 'done', 'failed', 'cancelled')`),
+}));
+
+export const campaignRecipients = pgTable('campaign_recipients', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  campaignId: uuid('campaign_id').references(() => campaigns.id, { onDelete: 'cascade' }).notNull(),
+  channel: text('channel').notNull(), // sms | email
+  // Phone (normalised, 0241234567) or email (lower-case).
+  address: text('address').notNull(),
+  status: text('status').default('pending').notNull(),
+  error: text('error'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+}, (t) => ({
+  addressUniq: uniqueIndex('campaign_recipients_uniq').on(t.campaignId, t.channel, t.address),
+  statusIdx: index('campaign_recipients_status_idx').on(t.campaignId, t.status),
+  channelValues: check('campaign_recipients_channel_values', sql`${t.channel} in ('sms', 'email')`),
+  statusValues: check('campaign_recipients_status_values', sql`${t.status} in ('pending', 'sending', 'sent', 'failed', 'skipped')`),
+}));
+
+// People who asked not to get marketing campaigns on a channel. Never used
+// for transactional messages (OTPs, receipts, invites).
+export const marketingOptOuts = pgTable('marketing_opt_outs', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  channel: text('channel').notNull(), // sms | email
+  address: text('address').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  addressUniq: uniqueIndex('marketing_opt_outs_uniq').on(t.channel, t.address),
+  channelValues: check('marketing_opt_outs_channel_values', sql`${t.channel} in ('sms', 'email')`),
+}));
+
 // Every change to an SMS account's balance, newest last.
 export const smsCreditLedger = pgTable('sms_credit_ledger', {
   id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),

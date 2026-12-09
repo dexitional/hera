@@ -157,6 +157,18 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
     meta: (_d, r) => ({ broadcastId: r?.id, credits: r?.credits }),
   },
 
+  // ---- Marketing campaigns (super admin)
+  sendCampaignFn: {
+    action: 'campaign.send', category: 'settings', target: 'platform',
+    text: ({ result }) => {
+      const parts = [result?.sms ? plural(result.sms, 'phone') : null, result?.email ? plural(result.email, 'email') : null].filter(Boolean)
+      return `Started the campaign "${result?.name ?? ''}" to ${parts.join(' and ') || 'nobody'}`
+    },
+    meta: (_d, r) => ({ campaignId: r?.id, sms: r?.sms, email: r?.email, smsPages: r?.smsPages }),
+  },
+  cancelCampaignFn: { action: 'campaign.cancel', category: 'settings', target: 'platform', text: () => 'Stopped a campaign', meta: (_d, r) => ({ campaignId: r?.campaignId }) },
+  sendCampaignTestFn: { action: 'campaign.test', category: 'settings', target: 'platform', text: ({ result }) => `Sent a test campaign to ${(result?.sentTo ?? []).join(' and ')}` },
+
   // ---- Bulk SMS (super admin)
   saveSmsBundleFn: {
     action: 'sms.bundle_save', category: 'settings', target: 'platform',
