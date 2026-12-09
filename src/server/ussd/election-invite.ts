@@ -84,6 +84,13 @@ export async function handleElectionInviteStep(params: {
   }
 
   const phase = electionPhase(match.election, now);
+  // Disabled by a super admin: no code, since the voter can't use it.
+  if (phase === 'suspended') {
+    return {
+      message: `Voting for ${match.election.title} has been suspended. Please contact your election administrator.`,
+      continueSession: false,
+    };
+  }
   const opens = match.election.startAt
     ? match.election.startAt.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' })
     : null;

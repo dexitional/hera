@@ -126,6 +126,7 @@ export async function loadScopedElections(admin: Admin) {
       status: elections.status,
       startAt: elections.startAt,
       endAt: elections.endAt,
+      isActive: elections.isActive,
       ownerName: user.name,
       ownerOrganization: user.organization,
     })

@@ -2,7 +2,7 @@ import { authMiddleware } from '#/middleware/authMiddleware';
 import { addCountryCode, buildElectionVoteUrl, chunkArray, maskPhoneNumber, prepareVotersForBulkImport, stripCountryCode } from '#/lib/utils';
 import { createServerFn } from '@tanstack/react-start';
 import { and, asc, desc, eq, or, sql, ilike, count } from 'drizzle-orm';
-import { resetProblem, statusChangeProblem, votingOpen } from '#/lib/election-phase';
+import { electionPhase, resetProblem, statusChangeProblem, SUSPENDED_MESSAGE, votingOpen } from '#/lib/election-phase';
 import { db } from '../db';
 import { candidates, elections, electionVotes, positions, voters, user } from '../db/schema';
 import { processImageUpload } from './image-upload';
@@ -2346,6 +2346,9 @@ export const inviteVotersFn = createServerFn({ method: 'POST' })
       if (!election) {
         return { success: false, message: "Election not found." };
       }
+      if (electionPhase(election) === 'suspended') {
+        return { success: false, message: "This election has been disabled by Heravote, so voters can't vote. Reminders can be sent once it's enabled again." };
+      }
       if (!votingOpen(election)) {
         return { success: false, message: "Reminders can only be sent while the election is live." };
       }
@@ -2606,14 +2609,16 @@ export const castBallotServerFn = createServerFn({
 
         // 4. The election must be open. Previously only the browser checked
         // this, so a ballot could be cast before the start or after the end.
-        // (isActive is deliberately not enforced here -- voter login has never
-        // required it and it defaults to false.)
+        // A super admin's "Disable election" (isActive = false) also stops it.
         const [electionState] = await tx
-          .select({ status: elections.status, startAt: elections.startAt, endAt: elections.endAt })
+          .select({ status: elections.status, startAt: elections.startAt, endAt: elections.endAt, isActive: elections.isActive })
           .from(elections)
           .where(eq<any>(elections.id, electionId));
 
         // Same rule as the login page and USSD (lib/election-phase.ts).
+        if (electionState && electionPhase(electionState) === 'suspended') {
+          throw new Error(SUSPENDED_MESSAGE);
+        }
         if (!electionState || !votingOpen(electionState)) {
           throw new Error("This election is not open for voting.");
         }

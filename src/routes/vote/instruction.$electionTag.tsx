@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import moment from 'moment'
 import { useEffect, useState } from 'react'
-import { electionPhase, shortDuration, type ElectionPhase } from '#/lib/election-phase'
+import { electionPhase, shortDuration, SUSPENDED_MESSAGE, type ElectionPhase } from '#/lib/election-phase'
 import { useNow } from '#/lib/use-now'
 
 const electionQueryOptions = (tag: any) => ({
@@ -256,6 +256,7 @@ const PHASE_LOOK: Record<ElectionPhase, { label: string; chip: string; dot: stri
   live: { label: 'Voting is open', chip: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 ring-emerald-500/30', dot: 'bg-emerald-500' },
   upcoming: { label: 'Opens soon', chip: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 ring-amber-500/30', dot: 'bg-amber-500' },
   waiting: { label: 'Waiting to open', chip: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 ring-sky-500/30', dot: 'bg-sky-500' },
+  suspended: { label: 'Voting suspended', chip: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 ring-rose-500/30', dot: 'bg-rose-500' },
   closed: { label: 'Voting has closed', chip: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 ring-slate-500/30', dot: 'bg-slate-400' },
 }
 
@@ -285,6 +286,7 @@ function VotingInstructions({ election }: any) {
     phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())}`
     : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
     : phase === 'waiting' ? 'The organiser will open voting shortly'
+    : phase === 'suspended' ? 'Voting is on hold'
     : phase === 'closed' && end ? `Closed ${moment(end).format('D MMM YYYY, HH:mm')}`
     : null
 
@@ -640,7 +642,7 @@ function VotingInstructions({ election }: any) {
                 {phase === 'closed' ? 'This election has closed' : 'Ready to make your voice count?'}
               </h2>
               <p className="max-w-md text-sm text-[#fff]/70" suppressHydrationWarning>
-                {phase === 'live' ? `Voting is open now${countdown ? `. ${countdown.toLowerCase()}` : ''}.` : phase === 'closed' ? 'Thank you to everyone who voted.' : 'Keep this guide handy and come back when voting opens.'}
+                {phase === 'live' ? `Voting is open now${countdown ? `. ${countdown.toLowerCase()}` : ''}.` : phase === 'closed' ? 'Thank you to everyone who voted.' : phase === 'suspended' ? SUSPENDED_MESSAGE : 'Keep this guide handy and come back when voting opens.'}
               </p>
               {phase !== 'closed' && (
                 <Link

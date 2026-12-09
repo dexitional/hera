@@ -1,10 +1,11 @@
 // Where a public election stands, from the voter's point of view. Matches the
 // rule the voter login page uses (src/components/election/AuthElection.tsx):
 // ballots are open only when the organiser has started the election AND the
-// clock is inside its voting window.
-export type ElectionPhase = 'live' | 'upcoming' | 'waiting' | 'closed'
+// clock is inside its voting window AND a super admin hasn't disabled it
+// ("Disable election" sets is_active = false).
+export type ElectionPhase = 'live' | 'upcoming' | 'waiting' | 'suspended' | 'closed'
 
-type Timed = { status?: string | null; startAt?: Date | string | null; endAt?: Date | string | null }
+type Timed = { status?: string | null; startAt?: Date | string | null; endAt?: Date | string | null; isActive?: boolean | null }
 
 const time = (d: Date | string | null | undefined) => (d ? new Date(d).getTime() : null)
 
@@ -13,13 +14,22 @@ export function electionPhase(e: Timed, now: Date = new Date()): ElectionPhase {
   const start = time(e.startAt)
   const end = time(e.endAt)
   if (e.status === 'ended' || (end !== null && t > end)) return 'closed'
+  // Disabled by a super admin: no voting until it's enabled again. Only an
+  // explicit false counts, so display-only callers can leave the field out.
+  if (e.isActive === false) return 'suspended'
   if (start !== null && t < start) return 'upcoming'
   // Inside the window: open only once the organiser has started it.
   return e.status === 'started' ? 'live' : 'waiting'
 }
 
-/** True while ballots can be cast: the one rule for web, ballots and USSD. */
-export const votingOpen = (e: Timed, now: Date = new Date()) => electionPhase(e, now) === 'live'
+/**
+ * True while ballots can be cast: the one rule for web, ballots and USSD.
+ * isActive is required here (not optional) so a voting check can't forget it.
+ */
+export const votingOpen = (e: Timed & { isActive: boolean | null | undefined }, now: Date = new Date()) =>
+  electionPhase(e, now) === 'live'
+
+export const SUSPENDED_MESSAGE = 'Voting for this election has been suspended. Please contact the election organiser.'
 
 // ---------------------------------------------------------------------------
 // The organiser's switch: staged (setting up) -> started (voting allowed in
