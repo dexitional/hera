@@ -217,7 +217,7 @@ export default function AuthElection({ data }: any) {
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-300">{data?.tag?.replaceAll('-', ' ')}</p>
-              <h1 style={{ fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif" }} className="mt-1.5 text-[1.25rem] font-semibold leading-snug tracking-tight text-balance min-[40rem]:text-[1.5rem] min-[64rem]:text-[1.375rem]">
+              <h1 style={{ fontFamily: "'Fraunces', serif" }} className="mt-1.5 text-[1.25rem] font-medium leading-snug tracking-tight text-balance min-[40rem]:text-[1.5rem] min-[64rem]:text-[1.375rem]">
                 {data?.title}
               </h1>
             </div>
