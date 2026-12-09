@@ -92,7 +92,7 @@ export async function handleElectionInviteStep(params: {
     };
   }
   const opens = match.election.startAt
-    ? match.election.startAt.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' })
+    ? match.election.startAt.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
     : null;
   const when = phase === 'upcoming' && opens ? ` Voting opens ${opens}.` : phase === 'waiting' ? ' Voting has not been opened yet.' : '';
   return {

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { parseUtc, TIME_ZONE_LABEL, toUtcInput } from "#/lib/time";
 import { FormCancelButton } from "#/components/admin/FormCancelButton";
 import { CheckCircle2, Coins, ToggleLeft, Calendar, UploadCloud, FileImage, X, AlertCircle, ShieldCheck, Landmark, Smartphone, Wallet, Crown, UtensilsCrossed, Tv, RotateCcw } from "lucide-react";
 import { EVENT_TYPE_HINTS, EVENT_TYPE_LABELS, VOTING_CYCLE_LABELS, asEventType, type EventType, type VotingCycle } from "#/lib/event-types";
@@ -8,7 +9,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createEventFn, updateEventFn } from "#/server/tenant-events";
 import { useNavigate } from "@tanstack/react-router";
 import { convertToFormData } from "#/lib/utils";
-import moment from "moment";
 
 export default function EventAdminForm({ data, forUserId, forUserName }: any) {
 
@@ -88,6 +88,9 @@ export default function EventAdminForm({ data, forUserId, forUserName }: any) {
     try {
       const newFormData = convertToFormData({
         ...formData,
+        // Typed times are UTC (GMT); sent as full ISO times.
+        startAt: parseUtc(formData?.startAt)?.toISOString(),
+        endAt: parseUtc(formData?.endAt)?.toISOString(),
         // Only meaningful on create -- a super admin staging this event
         // inside another tenant's workspace.
         ...(!isEditMode && forUserId ? { adminId: forUserId } : {}),
@@ -354,26 +357,26 @@ export default function EventAdminForm({ data, forUserId, forUserName }: any) {
                           <div className="order-1 col-span-8 w-full grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <span className="text-[11px] text-zinc-500 block mb-1.5 uppercase font-medium tracking-wide flex items-center gap-1">
-                                <Calendar className="w-3 h-3" /> Start Timestamp
+                                <Calendar className="w-3 h-3" /> Start ({TIME_ZONE_LABEL})
                               </span>
                               <input
                                 type="datetime-local"
                                 name="startAt"
                                 disabled={isSubmitting}
-                                value={formData?.startAt ? moment(formData.startAt).format('YYYY-MM-DDTHH:mm') : ''}
+                                value={toUtcInput(formData?.startAt)}
                                 onChange={handleInputChange}
                                 className="flex w-full rounded-md border border-zinc-700 bg-[#0a192a]/50 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 text-xs px-3 py-2 h-[36px]"
                               />
                             </div>
                             <div>
                               <span className="text-[11px] text-zinc-500 block mb-1.5 uppercase font-medium tracking-wide flex items-center gap-1">
-                                <Calendar className="w-3 h-3" /> End Timestamp
+                                <Calendar className="w-3 h-3" /> End ({TIME_ZONE_LABEL})
                               </span>
                               <input
                                 type="datetime-local"
                                 name="endAt"
                                 disabled={isSubmitting}
-                                value={formData?.endAt ? moment(formData.endAt).format('YYYY-MM-DDTHH:mm') : ''}
+                                value={toUtcInput(formData?.endAt)}
                                 onChange={handleInputChange}
                                 className="flex w-full rounded-md border border-zinc-700 bg-[#0a192a]/50 text-white focus:outline-none focus:ring-2 focus:ring-purple-500 text-xs px-3 py-2 h-[36px]"
                               />

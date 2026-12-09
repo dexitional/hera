@@ -57,8 +57,8 @@ function ManageElectionConsole() {
   election = {
     ...election,
     authMode: AUTH_MODE_LABELS[election?.authMode?.toLowerCase()] || 'Username & Password',
-    startAt: moment(election.startAt).format('LLL'),
-    endAt: moment(election.endAt).format('LLL'),
+    startAt: moment.utc(election.startAt).format('LLL [GMT]'),
+    endAt: moment.utc(election.endAt).format('LLL [GMT]'),
   }
 
   console.log(election)
@@ -106,7 +106,7 @@ function ManageElectionConsole() {
     );
     if (!confirmed) return;
 
-    const expectedPasscode = moment().format('YYYYMM');
+    const expectedPasscode = moment.utc().format('YYYYMM');
     const enteredPasscode = prompt(
       "Security confirmation required.\nEnter the current security passcode to proceed with the reset:"
     );

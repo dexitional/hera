@@ -98,9 +98,9 @@ export type NomineeTemplateContext = EventTemplateContext & {
 
 const DAY_MS = 86_400_000
 const dateFmt = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Accra' })
+  new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
 const timeFmt = (iso: string) =>
-  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Accra' })
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' })
 
 /** Whole days until voting closes (GMT calendar days), or null with no end date or once it has passed. */
 export function daysLeft(endAt: string | null, now = new Date()): number | null {

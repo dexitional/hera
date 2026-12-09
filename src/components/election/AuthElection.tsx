@@ -167,11 +167,11 @@ export default function AuthElection({ data }: any) {
     : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
     : phase === 'waiting' ? 'Waiting for the organiser to open voting'
     : phase === 'suspended' ? 'Voting is on hold'
-    : phase === 'closed' && end ? `Closed ${moment(end).format('D MMM YYYY')}`
+    : phase === 'closed' && end ? `Closed ${moment.utc(end).format('D MMM YYYY')}`
     : null;
 
   const unavailableNote =
-    phase === 'upcoming' && start ? `Voting opens ${moment(start).format('dddd D MMM [at] HH:mm')}. Come back then to sign in.`
+    phase === 'upcoming' && start ? `Voting opens ${moment.utc(start).format('dddd D MMM [at] HH:mm [GMT]')}. Come back then to sign in.`
     : phase === 'waiting' ? 'The voting window has started, but the organiser has not opened the election yet. Please check back shortly.'
     : phase === 'suspended' ? SUSPENDED_MESSAGE
     : phase === 'closed' ? 'Election has closed. Thanks to everyone who voted.'
@@ -250,14 +250,14 @@ export default function AuthElection({ data }: any) {
               <div className="flex items-center justify-between gap-4 text-xs">
                 <div>
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Opens</p>
-                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{start ? moment(start).format('D MMM YYYY') : 'Any time'}</p>
-                  {start && <p className="text-purple-300">{moment(start).format('HH:mm')}</p>}
+                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{start ? moment.utc(start).format('D MMM YYYY') : 'Any time'}</p>
+                  {start && <p className="text-purple-300">{moment.utc(start).format('HH:mm [GMT]')}</p>}
                 </div>
                 <CalendarClock className="h-5 w-5 shrink-0 text-purple-300" />
                 <div className="text-right">
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Closes</p>
-                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{end ? moment(end).format('D MMM YYYY') : 'No end set'}</p>
-                  {end && <p className="text-purple-300">{moment(end).format('HH:mm')}</p>}
+                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{end ? moment.utc(end).format('D MMM YYYY') : 'No end set'}</p>
+                  {end && <p className="text-purple-300">{moment.utc(end).format('HH:mm [GMT]')}</p>}
                 </div>
               </div>
               {progress !== null && (

@@ -296,7 +296,7 @@ function EventFinalResultsPage() {
         {/* FOOTER / CERTIFICATION (screen preview only) */}
         <footer className="mt-10 border-t border-zinc-200 pt-6 print:hidden">
           <p className="text-center text-[10px] text-zinc-400 italic">
-            Results generated on {moment().format("MMMM D, YYYY [at] h:mm A")}
+            Results generated on {moment.utc().format("MMMM D, YYYY [at] h:mm A [GMT]")}
           </p>
           <div className="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2">
             <div className="text-center">

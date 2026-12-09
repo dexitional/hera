@@ -103,7 +103,7 @@ function ContentPage() {
                   </div>
                   <p className="mt-0.5 truncate font-mono text-xs text-zinc-500">/blog/{post.slug}</p>
                   <p className="mt-0.5 text-xs text-zinc-500">
-                    {post.publishedAt ? `Published ${moment(post.publishedAt).format('D MMM YYYY')} · ` : ''}Updated {moment(post.updatedAt).fromNow()}
+                    {post.publishedAt ? `Published ${moment.utc(post.publishedAt).format('D MMM YYYY')} · ` : ''}Updated {moment.utc(post.updatedAt).fromNow()}
                     {post.authorName ? ` · ${post.authorName}` : ''}
                   </p>
                 </div>

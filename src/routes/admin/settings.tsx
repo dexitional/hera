@@ -589,7 +589,7 @@ function AdminAccountSettings() {
                       ) : (
                         <>
                           <span className="text-[10px] font-mono font-medium text-zinc-600">
-                            Expires {moment(sess.expiresAt).fromNow()}
+                            Expires {moment.utc(sess.expiresAt).fromNow()}
                           </span>
                           <button
                             type="button"

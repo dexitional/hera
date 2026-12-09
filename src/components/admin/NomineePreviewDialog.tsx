@@ -230,7 +230,7 @@ function VoteFigures({ contestantId, withCategories }: { contestantId: string; w
       </div>
       <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
         {data.rank.of > 0 && <span className="inline-flex items-center gap-1"><Trophy className="h-3.5 w-3.5 text-amber-300" /> {ordinal(data.rank.position)} of {data.rank.of} {withCategories ? 'in the category' : 'nominees'}</span>}
-        <span>{data.lastVoteAt ? `Last vote ${moment(data.lastVoteAt).fromNow()}` : 'No votes yet'}</span>
+        <span>{data.lastVoteAt ? `Last vote ${moment.utc(data.lastVoteAt).fromNow()}` : 'No votes yet'}</span>
       </p>
     </div>
   )

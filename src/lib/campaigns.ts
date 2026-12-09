@@ -1,6 +1,6 @@
 import { smsLength, MAX_SMS_SEGMENTS } from './bulk-sms'
 import { toPlainSms } from './sms-text'
-import { richTextToPlain } from './rich-text'
+import { isRichText, plainToRichText, richTextToPlain } from './rich-text'
 
 // Marketing campaigns (super admin): who they can go to, on which channel,
 // and the opt-out footers every campaign message carries. Shared by the
@@ -65,6 +65,23 @@ export const smsOptOutFooter = (siteHost: string) => `\nSTOP: ${siteHost}/stop`
 
 /** The SMS exactly as it is sent: plain text plus the opt-out footer. */
 export const campaignSmsText = (message: string, siteHost: string) => toPlainSms(message) + smsOptOutFooter(siteHost)
+
+/** A sent SMS without its opt-out line, to reuse its words. */
+export const withoutOptOut = (sms: string) => sms.replace(/\n?STOP: \S+\/stop\s*$/, '')
+
+/**
+ * Composer content from a sent campaign (for cloning): the editor message,
+ * and a separate SMS when the SMS that went out wasn't just the message's
+ * plain text. SMS-only campaigns kept no editor message, so their SMS
+ * becomes the message.
+ */
+export function reusableMessage(c: { smsMessage: string | null; emailBody: string | null }): { message: string; smsOwn: string | null } {
+  const sms = c.smsMessage ? withoutOptOut(c.smsMessage) : null
+  if (!c.emailBody) return { message: sms ? plainToRichText(sms) : '', smsOwn: null }
+  const message = isRichText(c.emailBody) ? c.emailBody : plainToRichText(c.emailBody)
+  const same = sms === null || toPlainSms(richTextToPlain(message)) === sms
+  return { message, smsOwn: same ? null : sms }
+}
 
 /** "https://www.heravote.com/" -> "heravote.com" (short, for the SMS footer). */
 export const shortHost = (baseUrl: string) => {

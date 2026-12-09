@@ -287,7 +287,7 @@ function VotingInstructions({ election }: any) {
     : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
     : phase === 'waiting' ? 'The organiser will open voting shortly'
     : phase === 'suspended' ? 'Voting is on hold'
-    : phase === 'closed' && end ? `Closed ${moment(end).format('D MMM YYYY, HH:mm')}`
+    : phase === 'closed' && end ? `Closed ${moment.utc(end).format('D MMM YYYY, HH:mm [GMT]')}`
     : null
 
   const signInMethod = {
@@ -390,7 +390,7 @@ function VotingInstructions({ election }: any) {
     ...(mode === 'google' ? [{ q: "My Google account isn't accepted", a: "Only the email on the voters register can vote. Sign out of Google, choose the right account, or ask the administrator which email they have for you." }] : []),
     ...(canLookUp ? [{ q: `I forgot my ${u}`, a: `Search the voters register by your name to find it.`, link: true }] : []),
     { q: 'It says I have already voted', a: 'A ballot has already been cast with your details. If that was not you, tell the election administrator right away.' },
-    { q: 'The page says voting is not open', a: start && end ? `Voting runs from ${moment(start).format('D MMM YYYY, HH:mm')} to ${moment(end).format('D MMM YYYY, HH:mm')}, once the organiser opens it.` : 'Voting is only possible once the organiser opens the election.' },
+    { q: 'The page says voting is not open', a: start && end ? `Voting runs from ${moment.utc(start).format('D MMM YYYY, HH:mm [GMT]')} to ${moment.utc(end).format('D MMM YYYY, HH:mm [GMT]')}, once the organiser opens it.` : 'Voting is only possible once the organiser opens the election.' },
     { q: 'My connection dropped while voting', a: "If you hadn't pressed Confirm & Cast Ballot, nothing was recorded: sign in and vote again. If you had, your ballot counts, and signing in again will say you have already voted." },
   ]
 
@@ -492,8 +492,8 @@ function VotingInstructions({ election }: any) {
           {/* Key facts */}
           <dl className="mt-10 grid gap-3 min-[40rem]:grid-cols-3 print:mt-4">
             <Fact icon={CalendarClock} label="Voting window">
-              {start ? moment(start).format('D MMM, HH:mm') : 'Set by the organiser'}
-              {end && <span className="block text-xs font-normal text-black/50 dark:text-white/50">until {moment(end).format('D MMM YYYY, HH:mm')}</span>}
+              {start ? moment.utc(start).format('D MMM, HH:mm [GMT]') : 'Set by the organiser'}
+              {end && <span className="block text-xs font-normal text-black/50 dark:text-white/50">until {moment.utc(end).format('D MMM YYYY, HH:mm [GMT]')}</span>}
             </Fact>
             <Fact icon={signInMethod.icon} label="How you sign in">
               {signInMethod.title}

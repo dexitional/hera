@@ -54,3 +54,26 @@ describe('campaign rules', () => {
     expect(campaignProblem({ ...draft, audiences: ['nominees'], eventIds: many.slice(1) }, 'h.com')).toBeNull()
   })
 })
+
+describe('reusing a sent campaign', () => {
+  it('drops the opt-out line from a sent SMS', async () => {
+    const { withoutOptOut, campaignSmsText } = await import('./campaigns')
+    expect(withoutOptOut(campaignSmsText('Hello\nthere', 'heravote.com'))).toBe('Hello\nthere')
+    expect(withoutOptOut('No footer')).toBe('No footer')
+  })
+  it('rebuilds the composer message and spots a separate SMS', async () => {
+    const { reusableMessage, campaignSmsText } = await import('./campaigns')
+    const { richTextToPlain } = await import('./rich-text')
+    const html = '<h2>Big news</h2><p>Vote on <strong>Heravote</strong></p>'
+    // SMS was the message's plain text: no separate SMS
+    expect(reusableMessage({ emailBody: html, smsMessage: campaignSmsText(richTextToPlain(html), 'h.com') })).toEqual({ message: html, smsOwn: null })
+    // A different, shorter SMS is kept as the separate SMS
+    expect(reusableMessage({ emailBody: html, smsMessage: campaignSmsText('Short one', 'h.com') })).toEqual({ message: html, smsOwn: 'Short one' })
+    // SMS only: its words become the message, one paragraph per line
+    const r = reusableMessage({ emailBody: null, smsMessage: campaignSmsText('Line 1\nLine <2> & more', 'h.com') })
+    expect(r).toEqual({ message: '<p>Line 1</p><p>Line &lt;2&gt; &amp; more</p>', smsOwn: null })
+    expect(richTextToPlain(r.message)).toBe('Line 1\nLine <2> & more')
+    // Email only, older plain-text body
+    expect(reusableMessage({ emailBody: 'Hi\n\nBye', smsMessage: null })).toEqual({ message: '<p>Hi</p><p></p><p>Bye</p>', smsOwn: null })
+  })
+})

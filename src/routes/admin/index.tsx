@@ -37,7 +37,7 @@ const compactMoney = (v: number) =>
   v >= 1_000_000 ? `₵${(v / 1_000_000).toFixed(1)}m` : v >= 1_000 ? `₵${(v / 1_000).toFixed(v >= 10_000 ? 0 : 1)}k` : `₵${Math.round(v)}`;
 const compactCount = (v: number) => (v >= 1_000 ? `${(v / 1_000).toFixed(v >= 10_000 ? 0 : 1)}k` : String(Math.round(v)));
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GH", { day: "numeric", month: "short", timeZone: "UTC" });
-const dateTime = (iso: string) => new Date(iso).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" });
+const dateTime = (iso: string) => `${new Date(iso).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} GMT`;
 const n = (v: number) => v.toLocaleString("en-GH");
 const plural = (count: number, one: string, many: string) => `${n(count)} ${count === 1 ? one : many}`;
 /** Same rule as the server's percentChange: null when there's no previous baseline. */

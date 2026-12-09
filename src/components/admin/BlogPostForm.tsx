@@ -146,7 +146,7 @@ export default function BlogPostForm({ post }: { post: Post }) {
       <div className="mb-6 flex flex-col gap-1">
         <h1 className="text-2xl font-bold text-white">{post ? 'Edit post' : 'New post'}</h1>
         <p className="text-sm text-zinc-400">
-          {post?.publishedAt ? `First published ${new Date(post.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. ` : ''}
+          {post?.publishedAt ? `First published ${new Date(post.publishedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}. ` : ''}
           Posts are written in Markdown; use the toolbar if you're not sure how.
         </p>
       </div>

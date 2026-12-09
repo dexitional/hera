@@ -189,7 +189,7 @@ function GroupItem({ g }: { g: Group }) {
             <span className="text-zinc-300">{n(g.contacts)} contact{g.contacts === 1 ? "" : "s"}</span>
             <span className="inline-flex items-center gap-1"><MessageSquareText className="h-3 w-3" /> {n(g.phones)} phone{g.phones === 1 ? "" : "s"}</span>
             <span className="inline-flex items-center gap-1"><Mail className="h-3 w-3" /> {n(g.emails)} email{g.emails === 1 ? "" : "s"}</span>
-            <span>Updated {moment(g.updatedAt).fromNow()}</span>
+            <span>Updated {moment.utc(g.updatedAt).fromNow()}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

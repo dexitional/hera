@@ -37,8 +37,8 @@ function ElectionsDirectory() {
     tag: r.tag,
     title: r.title,
     description: r.description,
-    startAt: moment(r.startAt).format('LLL'),       
-    endAt: moment(r.endAt).format('LLL'),        
+    startAt: moment.utc(r.startAt).format('LLL [GMT]'),       
+    endAt: moment.utc(r.endAt).format('LLL [GMT]'),        
     imageUrl: r.imageUrl,
     authMode: r.authMode,      // "GOOGLE" | "CREDENTIAL" | "OTP"
     makePublic: r.makePublic,

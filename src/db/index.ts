@@ -1,4 +1,9 @@
 import { drizzle } from 'drizzle-orm/node-postgres'
+
+// Every time is UTC (lib/time.ts). The server process runs in UTC so parsing
+// and formatting dates doesn't depend on the machine's timezone (PM2 also sets
+// TZ=UTC; this covers dev and anything started another way).
+process.env.TZ = 'UTC'
 import * as schema from './schema.ts'
 
 import { Pool } from 'pg';
@@ -17,6 +22,13 @@ const pool = new Pool({
   // ballots rejected; 2s was too tight once this pool is actually in use.
   connectionTimeoutMillis: Number(process.env.DB_POOL_TIMEOUT_MS) || 10000,
 });
+
+// Each database session runs in UTC too, so now(), date_trunc and ::date
+// work in UTC whatever the database's own timezone setting is. Queries on a
+// client run in order, so this is in place before the client's first query.
+pool.on('connect', (client) => {
+  client.query("SET TIME ZONE 'UTC'").catch((err) => console.error('Could not set the session timezone to UTC', err))
+})
 
 pool.on('error', (err) => {
   console.error('Unexpected error on idle PostgreSQL client', err);

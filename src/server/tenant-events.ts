@@ -1,4 +1,5 @@
 import { authMiddleware } from '#/middleware/authMiddleware';
+import { formatUtc, parseUtc } from '#/lib/time';
 import { createServerFn } from '@tanstack/react-start';
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import XLSX from 'xlsx-js-style';
@@ -322,8 +323,8 @@ export const createEventFn = createServerFn({ method: 'POST' })
         ...settlement,
         title: data.get("title") as string,
         description: data.get("description") as string,
-        startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
-        endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
+        startAt: parseUtc(data.get("startAt")),
+        endAt: parseUtc(data.get("endAt")),
         unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
         isActive: data.get("isActive") === "true",
         isPublic: data.get("isPublic") !== "false",
@@ -366,8 +367,8 @@ export const updateEventFn = createServerFn({ method: 'POST' })
           ...settlement,
           title: data.get("title") as string,
           description: data.get("description") as string,
-          startAt: data.get("startAt") ? new Date(data.get("startAt") as string) : null,
-          endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
+          startAt: parseUtc(data.get("startAt")),
+          endAt: parseUtc(data.get("endAt")),
           unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
           isActive: data.get("isActive") === "true",
           // Only change visibility when the form sends it.
@@ -1557,7 +1558,7 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
         { desc: 'Total Paid Votes', val: totalVotes },
         { desc: 'Gross Revenue Collected (GHS)', val: grossRevenue.toFixed(2) },
         { desc: 'Recorded Transactions', val: rawRecentTransactions.length },
-        { desc: 'Export Generation Timestamp', val: new Date().toLocaleString() },
+        { desc: 'Export Generation Timestamp', val: formatUtc(new Date()) },
       ];
       const summarySheet = createStyledSheet(summaryHeaders, summaryRows, [{ wch: 35 }, { wch: 45 }]);
       XLSX.utils.book_append_sheet(workbook, summarySheet, 'Executive Summary');
@@ -1607,7 +1608,7 @@ export const exportEventResultsToExcelFn = createServerFn({ method: 'GET' })
         channel: tx.channel,
         amount: tx.payAmount ?? 0,
         votes: tx.votes,
-        date: new Date(tx.createdAt).toLocaleString(),
+        date: formatUtc(tx.createdAt),
       }));
 
       const ledgerSheet = createStyledSheet(ledgerHeaders, ledgerRows, [{ wch: 16 }, { wch: 34 }, { wch: 20 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 22 }]);

@@ -23,17 +23,17 @@ export const user = pgTable("user", {
   address: text("address"),
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
-  banExpires: timestamp("ban_expires"),
-  createdAt: timestamp("created_at").notNull(),
-  updatedAt: timestamp("updated_at").notNull(),
+  banExpires: timestamp("ban_expires", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
 });
 
 export const session = pgTable('session', {
   id: text('id').primaryKey(),
-  expiresAt: timestamp('expires_at').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   token: text('token').notNull().unique(),
-  createdAt: timestamp('created_at').notNull(),
-  updatedAt: timestamp('updated_at').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   ipAddress: text('ip_address'),
   userAgent: text('user_agent'),
   impersonatedBy: text('impersonated_by'),
@@ -50,12 +50,12 @@ export const account = pgTable('account', {
   accessToken: text('access_token'),
   refreshToken: text('refresh_token'),
   idToken: text('id_token'),
-  accessTokenExpiresAt: timestamp('access_token_expires_at'),
-  refreshTokenExpiresAt: timestamp('refresh_token_expires_at'),
+  accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
   scope: text('scope'),
   password: text('password'),
-  createdAt: timestamp('created_at').notNull(),
-  updatedAt: timestamp('updated_at').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
 }, (t) => ({
   userIdx: index('account_user_id_idx').on(t.userId),
 }));
@@ -64,9 +64,9 @@ export const verification = pgTable('verification', {
   id: text('id').primaryKey(),
   identifier: text('identifier').notNull(),
   value: text('value').notNull(),
-  expiresAt: timestamp('expires_at').notNull(),
-  createdAt: timestamp('created_at'),
-  updatedAt: timestamp('updated_at'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }),
 });
 
 // ==========================================
@@ -77,8 +77,8 @@ export const events = pgTable('events', {
   title: text('title').notNull(),
   description: text('description').notNull(),
   imageUrl: text('image_url'),
-  startAt: timestamp('start_at', { mode: 'date' }),
-  endAt: timestamp('end_at', { mode: 'date' }),
+  startAt: timestamp('start_at', { mode: 'date', withTimezone: true }),
+  endAt: timestamp('end_at', { mode: 'date', withTimezone: true }),
   unitPrice: doublePrecision('unit_price'),
   paymentAmount: doublePrecision('payment_amount'),
   // Legacy absolute fee amount, never set by any screen; superseded by
@@ -114,7 +114,7 @@ export const events = pgTable('events', {
   settlementAccountNumber: text('settlement_account_number'),
   settlementAccountName: text('settlement_account_name'),
   adminId: text('admin_id').references(() => user.id, { onDelete: 'cascade' }).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   adminIdx: index('events_admin_id_idx').on(t.adminId),
   feePercentRange: check('events_platform_fee_percent_range', sql`${t.platformFeePercent} >= 0 and ${t.platformFeePercent} <= 100`),
@@ -133,7 +133,7 @@ export const categories = pgTable('categories', {
   // The hidden category holding every nominee of an event without categories
   // (pageants, reality shows). Never shown to voters or organisers.
   isDefault: boolean('is_default').default(false).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   eventCodeUniq: unique().on(t.eventId, t.code),
   // At most one hidden category per event.
@@ -156,7 +156,7 @@ export const contestants = pgTable('contestants', {
   // Instagram / TikTok / Vimeo or a video file uploaded to our storage.
   flyerUrl: text('flyer_url'),
   introVideoUrl: text('intro_video_url'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   categoryIdx: index('contestants_category_id_idx').on(t.categoryId),
 }));
@@ -169,14 +169,14 @@ export const nomineeAccess = pgTable('nominee_access', {
   contestantId: uuid('contestant_id').primaryKey().references(() => contestants.id, { onDelete: 'cascade' }),
   codeHash: text('code_hash').notNull(),
   codeEnc: text('code_enc').notNull(),
-  invitedAt: timestamp('invited_at').defaultNow().notNull(),
+  invitedAt: timestamp('invited_at', { withTimezone: true }).defaultNow().notNull(),
   invitedBy: text('invited_by').references(() => user.id, { onDelete: 'set null' }),
   inviteCount: integer('invite_count').default(1).notNull(),
   // Set when the nominee completes their profile for the first time.
-  activatedAt: timestamp('activated_at'),
-  lastLoginAt: timestamp('last_login_at'),
+  activatedAt: timestamp('activated_at', { withTimezone: true }),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   // Set by an admin to stop this nominee posting in the event's group chat.
-  chatMutedAt: timestamp('chat_muted_at'),
+  chatMutedAt: timestamp('chat_muted_at', { withTimezone: true }),
 }, (t) => ({
   codeHashUniq: uniqueIndex('nominee_access_code_hash_uniq').on(t.codeHash),
 }));
@@ -197,10 +197,10 @@ export const nomineeChatMessages = pgTable('nominee_chat_messages', {
   // A photo attached from the device (our storage); links in the body are embedded by the client.
   imageUrl: text('image_url'),
   pinned: boolean('pinned').default(false).notNull(),
-  deletedAt: timestamp('deleted_at', { precision: 3 }),
+  deletedAt: timestamp('deleted_at', { precision: 3, withTimezone: true }),
   deletedBy: text('deleted_by'),
-  createdAt: timestamp('created_at', { precision: 3 }).notNull(),
-  updatedAt: timestamp('updated_at', { precision: 3 }).notNull(),
+  createdAt: timestamp('created_at', { precision: 3, withTimezone: true }).notNull(),
+  updatedAt: timestamp('updated_at', { precision: 3, withTimezone: true }).notNull(),
 }, (t) => ({
   eventUpdatedIdx: index('nominee_chat_event_updated_idx').on(t.eventId, t.updatedAt),
   eventCreatedIdx: index('nominee_chat_event_created_idx').on(t.eventId, t.createdAt),
@@ -217,11 +217,11 @@ export const eventTransactions = pgTable('event_transactions', {
   transRef: text('trans_ref'), 
   votes: integer('votes').default(0).notNull(),
   channel: text('channel').notNull(), 
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   // Set when Paystack reports the payment refunded or a chargeback lost
   // (webhook). The row also gets pay_status = false, so its votes and
   // revenue stop counting; these record when and why for the admin.
-  refundedAt: timestamp('refunded_at'),
+  refundedAt: timestamp('refunded_at', { withTimezone: true }),
   refundReason: text('refund_reason'),
   // Set when the money arrived but the votes weren't counted (voting had
   // closed, or the amount didn't match): pay_status stays false and the row
@@ -247,7 +247,7 @@ export const eventTransactions = pgTable('event_transactions', {
 export const platformSettings = pgTable('platform_settings', {
   key: text('key').primaryKey(),
   value: jsonb('value').notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   updatedBy: text('updated_by').references(() => user.id, { onDelete: 'set null' }),
 });
 
@@ -610,10 +610,10 @@ export const blogPosts = pgTable('blog_posts', {
   coverImageUrl: text('cover_image_url'),
   status: text('status').notNull().default('draft'), // draft | published
   // Set the first time the post is published; kept when it's edited later.
-  publishedAt: timestamp('published_at', { mode: 'date' }),
+  publishedAt: timestamp('published_at', { mode: 'date', withTimezone: true }),
   authorId: text('author_id').references(() => user.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   slugUniq: uniqueIndex('blog_posts_slug_uniq').on(t.slug),
   publishedIdx: index('blog_posts_published_idx').on(t.status, t.publishedAt),
@@ -633,10 +633,10 @@ export const eventWithdrawals = pgTable('event_withdrawals', {
   recipient: text('recipient'),     // account name / number / MoMo number
   reference: text('reference'),     // bank or MoMo transaction reference
   note: text('note'),
-  paidAt: timestamp('paid_at', { mode: 'date' }).notNull(),
+  paidAt: timestamp('paid_at', { mode: 'date', withTimezone: true }).notNull(),
   recordedBy: text('recorded_by').references(() => user.id, { onDelete: 'set null' }),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  voidedAt: timestamp('voided_at', { mode: 'date' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  voidedAt: timestamp('voided_at', { mode: 'date', withTimezone: true }),
   voidedBy: text('voided_by').references(() => user.id, { onDelete: 'set null' }),
   voidReason: text('void_reason'),
 }, (t) => ({
@@ -657,8 +657,8 @@ export const elections = pgTable('elections', {
   aliasUrl: text('alias_url'),
   title: text('title').notNull(),
   description: text('description').notNull(),
-  startAt: timestamp('start_at', { mode: 'date' }),
-  endAt: timestamp('end_at', { mode: 'date' }),
+  startAt: timestamp('start_at', { mode: 'date', withTimezone: true }),
+  endAt: timestamp('end_at', { mode: 'date', withTimezone: true }),
   imageUrl: text('image_url'),
   billVoters: integer('bill_voters'),
   billAmount: doublePrecision('bill_amount'),
@@ -679,7 +679,7 @@ export const elections = pgTable('elections', {
   // page (/vote/election) when authMode is 'credential'.
   placeholder: jsonb('placeholder').$type<{ username: string; password: string }>()
     .default({ username: 'Username', password: 'Password' }).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   // Every voter-facing page resolves the election by tag.
   tagIdx: index('elections_tag_idx').on(t.tag),
@@ -694,7 +694,7 @@ export const positions = pgTable('positions', {
   title: text('title').notNull(),
   order: integer('order'),
   slots: integer('slots').default(1).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   electionIdx: index('positions_election_id_idx').on(t.electionId),
 }));
@@ -707,7 +707,7 @@ export const candidates = pgTable('candidates', {
   order: integer('order'),
   imageUrl: text('image_url'),
   isActive: boolean('is_active').default(false).notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   positionIdx: index('candidates_position_id_idx').on(t.positionId),
 }));
@@ -729,7 +729,7 @@ export const voters = pgTable('voters', {
   tokenEnc: text('token_enc'),
   isVerified: boolean('is_verified').default(false).notNull(),
   hasVoted: boolean('has_voted').default(false).notNull(),
-  invitedAt: timestamp('invited_at').defaultNow().notNull(),
+  invitedAt: timestamp('invited_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   electionEmailUniq: unique().on(t.electionId, t.email),
   electionUsernameUniq: unique().on(t.electionId, t.username),
@@ -746,7 +746,7 @@ export const electionVotes = pgTable('election_votes', {
   positionId: uuid('position_id').references(() => positions.id, { onDelete: 'cascade' }).notNull(),
   candidateId: uuid('candidate_id').references(() => candidates.id, { onDelete: 'cascade' }),
   receiptSignature: text('receipt_signature').notNull(),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   electionVotesPerfIdx: index('election_votes_lookup_idx').on(t.electionId, t.positionId),
   // Tally join (candidate_id = c.id AND position_id = c.position_id).
