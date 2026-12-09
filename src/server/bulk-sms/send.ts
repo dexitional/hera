@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm'
 import { db } from '../../db'
 import { smsBroadcastRecipients, smsBroadcasts, smsContactGroups } from '../../db/schema'
-import { formatCredits, MAX_SMS_RECIPIENTS, smsCredits, smsLength, smsMessageProblem } from '#/lib/bulk-sms'
+import { formatCredits, MAX_SMS_RECIPIENTS, smsCredits, smsLength, smsMessageProblem, toPlainSms } from '#/lib/bulk-sms'
 import { smsAvailable } from '../sms-gateway'
 import { changeBalance, phonesForGroups } from './core'
 import { enqueueBroadcast, finishBroadcastIfComplete } from '../jobs/bulk-sms'
@@ -33,13 +33,15 @@ export type SmsQuote = { recipients: number; segments: number; credits: number; 
 
 export async function quote(eventId: string, groups: { id: string; source: string }[], message: string): Promise<SmsQuote & { phones: string[] }> {
   const phones = await phonesForGroups(eventId, groups)
-  const len = smsLength(message.trim())
+  // Quoted as it will be sent: plain text.
+  const len = smsLength(toPlainSms(message))
   return { phones, recipients: phones.length, segments: len.segments, credits: smsCredits(len.segments, phones.length), encoding: len.encoding }
 }
 
 /** Takes the credits and queues the message. Returns the new broadcast's id and the quote. */
 export async function sendBroadcast(eventId: string, sender: Sender, groups: { id: string; name: string; source: string }[], rawMessage: string) {
-  const message = rawMessage.trim()
+  // Stored, charged and sent as plain text, so the credits match what goes out.
+  const message = toPlainSms(rawMessage)
   const problem = smsMessageProblem(message)
   if (problem) throw new Error(problem)
   if (!smsAvailable()) throw new Error("SMS isn't set up on this server yet. Please contact the platform admin.")

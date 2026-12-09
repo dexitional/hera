@@ -1,4 +1,5 @@
 import { USSD_SHORTCODE, ussdDialFor } from './utils'
+import { GSM_BASIC, GSM_EXTENDED, toPlainSms } from './sms-text'
 
 // Bulk SMS shared by the organiser's and nominees' screens and the server:
 // how many SMS pages a message is, what it costs, and the ready-made
@@ -25,14 +26,9 @@ export const AUTO_GROUP_NAMES: Record<Exclude<ContactSource, 'list'>, string> = 
   nominees: 'Event nominees',
 }
 
-// GSM 03.38: the characters a plain SMS page can carry. Anything else
-// (emoji, curly quotes, most accents) makes the message "Unicode", which fits
-// far fewer characters per page.
-const GSM_BASIC = new Set(
-  '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà',
-)
-// These count as two characters (an escape plus the character).
-const GSM_EXTENDED = new Set('^{}\\[~]|€\f')
+// GSM 03.38 (the plain SMS alphabet) and the plain-text conversion live in
+// sms-text.ts; every SMS is sent as plain text.
+export { toPlainSms }
 
 export type SmsLength = {
   encoding: 'GSM' | 'Unicode'
@@ -62,15 +58,6 @@ export function smsLength(text: string): SmsLength {
   return { encoding: 'GSM', characters: units, segments, remaining: capacity - units, unicodeChars: [] }
 }
 
-/** Swaps the usual Unicode look-alikes for plain characters, so a message costs fewer pages. */
-export function toPlainSms(text: string): string {
-  return text
-    .replace(/[‘’‚‛′]/g, "'")
-    .replace(/[“”„‟″]/g, '"')
-    .replace(/[–—]/g, '-')
-    .replace(/…/g, '...')
-    .replace(/[  ]/g, ' ')
-}
 
 /** Credits a message costs: pages × phones. */
 export const smsCredits = (segments: number, recipients: number) => Math.max(0, segments) * Math.max(0, recipients)
@@ -134,6 +121,13 @@ const closesPhrase = (c: EventTemplateContext) => {
 
 /** Messages an organiser sends to the public, voters or a contact list. */
 export function organiserTemplates(c: EventTemplateContext): SmsTemplate[] {
+  return asPlain(organiserTemplatesRaw(c))
+}
+
+/** Templates fill in event and nominee names, which may hold emoji or curly quotes. */
+const asPlain = (list: SmsTemplate[]) => list.map((t) => ({ ...t, text: toPlainSms(t.text) }))
+
+function organiserTemplatesRaw(c: EventTemplateContext): SmsTemplate[] {
   const d = daysLeft(c.endAt, c.now)
   const list: SmsTemplate[] = [
     {
@@ -176,7 +170,7 @@ export function organiserTemplates(c: EventTemplateContext): SmsTemplate[] {
 
 /** Messages an organiser sends to the event's nominees. */
 export function nomineeGroupTemplates(c: EventTemplateContext & { portalUrl: string }): SmsTemplate[] {
-  return [
+  return asPlain([
     {
       id: 'nominee-kit',
       label: 'Share your kit',
@@ -189,14 +183,14 @@ export function nomineeGroupTemplates(c: EventTemplateContext & { portalUrl: str
       hint: 'Tell nominees when voting closes',
       text: `Hello nominee! Voting for ${c.eventTitle} closes ${closesPhrase(c)}. Make a final push with your supporters. Good luck!`,
     },
-  ]
+  ])
 }
 
 /** Messages a nominee sends to the groups the organiser approved. */
 export function nomineeTemplates(c: NomineeTemplateContext): SmsTemplate[] {
   const what = c.category ? `${c.category} at ${c.eventTitle}` : c.eventTitle
   const dial = ussdDialFor(c.nomineeCode)
-  return [
+  return asPlain([
     {
       id: 'vote-for-me',
       label: 'Vote for me',
@@ -221,7 +215,7 @@ export function nomineeTemplates(c: NomineeTemplateContext): SmsTemplate[] {
       hint: 'Thank your supporters',
       text: `Thank you so much for supporting me in ${c.eventTitle}! Your votes mean everything. - ${c.nomineeName}`,
     },
-  ]
+  ])
 }
 
 // ---------------------------------------------------------------------------

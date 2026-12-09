@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '../db';
 import { platformSettings } from '../db/schema';
 import { fetchWithRetry } from '#/lib/utils';
+import { toPlainSms } from '#/lib/sms-text';
 
 // SMS sending through one of three gateways (Arkesel, mNotify, SMSOnlineGH),
 // chosen by a super admin at runtime (platform_settings 'sms'), with optional
@@ -150,8 +151,11 @@ async function sendWith(provider: SmsProvider, recipient: string, message: strin
  * when that's switched on (and configured). Never throws; check `ok`.
  * Note: a gateway that times out after accepting a message and then fails
  * over can deliver it twice; a duplicate beats an OTP that never arrives.
+ * Every message goes out as plain text (see toPlainSms): no emoji, curly
+ * quotes or "₵", which would make it Unicode and cost more pages.
  */
-export async function sendSmsMessage(recipient: string, message: string, opts: { provider?: SmsProvider; failover?: boolean } = {}): Promise<SmsResult> {
+export async function sendSmsMessage(recipient: string, rawMessage: string, opts: { provider?: SmsProvider; failover?: boolean } = {}): Promise<SmsResult> {
+  const message = toPlainSms(rawMessage);
   const settings = await loadSmsSettings();
   const primary = opts.provider ?? settings.provider;
   const failover = opts.failover ?? settings.failover;
