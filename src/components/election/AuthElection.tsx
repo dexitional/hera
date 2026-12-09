@@ -199,7 +199,8 @@ export default function AuthElection({ data }: any) {
           <div className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[calc(1.75rem-2px)] bg-[#0c1d33] min-[64rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* Election details */}
         <section className="bg-linear-to-br from-purple-600/15 via-transparent to-emerald-500/[0.06] p-6 [border-top:1px_solid_rgba(255,255,255,0.08)] min-[40rem]:p-8 min-[64rem]:p-10 min-[64rem]:[border-top:0] min-[64rem]:[border-right:1px_solid_rgba(255,255,255,0.08)]">
-          <div className="flex gap-4 text-center [flex-direction:column] [align-items:center] min-[64rem]:gap-5">
+          {/* Hidden on phones and tablets: the form above already names the election. */}
+          <div className="[display:flex] gap-4 text-center [flex-direction:column] [align-items:center] min-[64rem]:gap-5 max-[64rem]:[display:none]">
             <div className="relative shrink-0">
               <div aria-hidden className="absolute -inset-1 rounded-[1.6rem] bg-linear-to-br from-purple-500/60 via-purple-500/10 to-emerald-400/40 blur-sm" />
               {data?.imageUrl ? (
@@ -216,23 +217,23 @@ export default function AuthElection({ data }: any) {
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-300">{data?.tag?.replaceAll('-', ' ')}</p>
-              <h1 style={{ fontFamily: "'Fraunces', serif" }} className="mt-1.5 text-[1.25rem] font-medium leading-snug tracking-tight text-balance min-[40rem]:text-[1.5rem] min-[64rem]:text-[1.375rem]">
+              <h1 style={{ fontFamily: "'Inter', ui-sans-serif, system-ui, sans-serif" }} className="mt-1.5 text-[1.25rem] font-semibold leading-snug tracking-tight text-balance min-[40rem]:text-[1.5rem] min-[64rem]:text-[1.375rem]">
                 {data?.title}
               </h1>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 [justify-content:space-between]">
-            <span className={`inline-flex items-center gap-2 rounded-full px-[0.625rem] py-1.5 text-xs font-semibold ring-1 min-[40rem]:px-[0.75rem] ${look.chip}`}>
-              <span className="relative flex h-2 w-2">
+          <div className="[margin-top:1.25rem] flex flex-wrap items-center gap-2 [justify-content:space-between] max-[64rem]:[margin-top:0]">
+            <span className={`inline-flex items-center gap-[0.375rem] whitespace-nowrap rounded-full px-[0.5rem] py-[0.25rem] text-[0.6875rem] font-semibold ring-1 min-[40rem]:gap-[0.5rem] min-[40rem]:px-[0.75rem] min-[40rem]:py-[0.375rem] min-[40rem]:text-[0.75rem] ${look.chip}`}>
+              <span className="relative flex size-[0.375rem] min-[40rem]:size-[0.5rem]">
                 {phase === 'live' && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${look.dot}`} />}
-                <span className={`relative inline-flex h-2 w-2 rounded-full ${look.dot}`} />
+                <span className={`relative inline-flex size-[0.375rem] rounded-full min-[40rem]:size-[0.5rem] ${look.dot}`} />
               </span>
               {look.label}
             </span>
             {countdown && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-[0.625rem] py-1.5 text-xs font-medium text-white/75 ring-1 ring-white/10 min-[40rem]:px-[0.75rem]" suppressHydrationWarning>
-                <TimerReset className="h-3.5 w-3.5" /> {countdown}
+              <span className="inline-flex items-center gap-[0.3125rem] whitespace-nowrap rounded-full bg-white/5 px-[0.5rem] py-[0.25rem] text-[0.6875rem] font-medium text-white/75 ring-1 ring-white/10 min-[40rem]:gap-[0.375rem] min-[40rem]:px-[0.75rem] min-[40rem]:py-[0.375rem] min-[40rem]:text-[0.75rem]" suppressHydrationWarning>
+                <TimerReset className="size-[0.75rem] min-[40rem]:size-[0.875rem]" /> {countdown}
               </span>
             )}
           </div>
@@ -244,13 +245,13 @@ export default function AuthElection({ data }: any) {
                 <div>
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Opens</p>
                   <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{start ? moment(start).format('D MMM YYYY') : 'Any time'}</p>
-                  {start && <p className="text-white/55">{moment(start).format('HH:mm')}</p>}
+                  {start && <p className="text-purple-300">{moment(start).format('HH:mm')}</p>}
                 </div>
                 <CalendarClock className="h-5 w-5 shrink-0 text-purple-300" />
                 <div className="text-right">
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Closes</p>
                   <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{end ? moment(end).format('D MMM YYYY') : 'No end set'}</p>
-                  {end && <p className="text-white/55">{moment(end).format('HH:mm')}</p>}
+                  {end && <p className="text-purple-300">{moment(end).format('HH:mm')}</p>}
                 </div>
               </div>
               {progress !== null && (
@@ -265,9 +266,9 @@ export default function AuthElection({ data }: any) {
           )}
 
           {/* Trust points */}
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55 [justify-content:space-between]">
-            <li className="inline-flex items-center gap-1.5"><EyeOff className="h-4 w-4 text-purple-300" /> Choices kept secret</li>
-            <li className="inline-flex items-center gap-1.5"><FileSignature className="h-4 w-4 text-purple-300" /> Digitally signed ballots</li>
+          <ul className="mt-6 flex flex-wrap gap-x-[0.75rem] gap-y-2 text-[0.6875rem] text-white/55 [justify-content:space-between] min-[40rem]:gap-x-[1.25rem] min-[40rem]:text-[0.75rem]">
+            <li className="inline-flex items-center gap-[0.3125rem] whitespace-nowrap min-[40rem]:gap-[0.375rem]"><EyeOff className="size-[0.8125rem] text-purple-300 min-[40rem]:size-[1rem]" /> Choices kept secret</li>
+            <li className="inline-flex items-center gap-[0.3125rem] whitespace-nowrap min-[40rem]:gap-[0.375rem]"><FileSignature className="size-[0.8125rem] text-purple-300 min-[40rem]:size-[1rem]" /> Digitally signed ballots</li>
           </ul>
         </section>
 
@@ -459,7 +460,7 @@ export default function AuthElection({ data }: any) {
           </div>
         </div>
         <p className="mt-4 text-center text-xs text-white/40">
-          <Lock className="mr-1 inline h-3.5 w-3.5 -translate-y-px" /> Secure voting by Heravote. Never share your sign-in details.
+          <Lock className="mr-1 inline h-3.5 w-3.5 -translate-y-px" /> Secure voting by Heravote. Never share your details.
         </p>
        </div>
       </div>

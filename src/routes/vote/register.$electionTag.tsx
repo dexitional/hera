@@ -324,7 +324,7 @@ function VoterLookup({ election }: any) {
 
         <p className="text-center text-xs leading-relaxed text-white/40">
           <ShieldCheck className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" />
-          Secure voting by Heravote. Never share your sign-in details.
+          Secure voting by Heravote. Never share your details.
         </p>
       </div>
     </div>
