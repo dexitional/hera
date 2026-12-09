@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, CalendarClock, Eye, EyeOff, FileSignature, KeyRound,
-  LoaderCircle, Lock, MessageSquareText, Phone, ShieldCheck, TimerReset, User, Users2, Vote,
+  LoaderCircle, Lock, MessageSquareText, Phone, TimerReset, User, Users2, Vote,
 } from 'lucide-react';
 import moment from 'moment';
 import { useState } from 'react';
@@ -168,7 +168,7 @@ export default function AuthElection({ data }: any) {
   const unavailableNote =
     phase === 'upcoming' && start ? `Voting opens ${moment(start).format('dddd D MMM [at] HH:mm')}. Come back then to sign in.`
     : phase === 'waiting' ? 'The voting window has started, but the organiser has not opened the election yet. Please check back shortly.'
-    : phase === 'closed' ? 'This election has closed. Thank you to everyone who voted.'
+    : phase === 'closed' ? 'Election has closed. Thanks to everyone who voted.'
     : null;
 
   const methodText = {
@@ -222,10 +222,6 @@ export default function AuthElection({ data }: any) {
             </div>
           </div>
 
-          {data?.description && data.description !== data.title && (
-            <p className="mt-4 text-sm leading-relaxed text-white/60 line-clamp-3">{data.description}</p>
-          )}
-
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${look.chip}`}>
               <span className="relative flex h-2 w-2">
@@ -268,7 +264,6 @@ export default function AuthElection({ data }: any) {
 
           {/* Trust points */}
           <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55">
-            <li className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-purple-300" /> One ballot per voter</li>
             <li className="inline-flex items-center gap-1.5"><EyeOff className="h-4 w-4 text-purple-300" /> Choices kept secret</li>
             <li className="inline-flex items-center gap-1.5"><FileSignature className="h-4 w-4 text-purple-300" /> Digitally signed ballots</li>
           </ul>
