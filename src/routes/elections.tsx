@@ -12,10 +12,10 @@ import {
   Vote,
 } from "lucide-react";
 import moment from "moment";
-import { useEffect, useState } from "react";
 import { z } from "zod";
 import { CardGridSkeleton } from "#/components/ui/skeleton";
 import { electionPhase, shortDuration, windowProgress, type ElectionPhase } from "#/lib/election-phase";
+import { useNow } from "#/lib/use-now";
 
 const searchSchema = z.object({
   page: z.coerce.number().int().min(1).optional(),
@@ -68,16 +68,6 @@ type PublicElection = {
   imageUrl: string | null;
   status: string;
 };
-
-/** The current time, refreshed every 30 seconds so countdowns stay true. */
-function useNow() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(t);
-  }, []);
-  return now;
-}
 
 function RouteComponent() {
   const { page } = Route.useSearch();

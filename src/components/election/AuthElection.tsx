@@ -1,566 +1,497 @@
 import { generateTokenCode } from '#/lib/utils';
-import { useAuthStore } from '#/lib/voterStore' // Adjust this import path to match your layout
+import { useAuthStore } from '#/lib/voterStore';
+import { electionPhase, shortDuration, windowProgress, type ElectionPhase } from '#/lib/election-phase';
+import { useNow } from '#/lib/use-now';
 import { fetchGoogleProfileFromServer, verifyVoterFn, verifyVoterOtpFn } from '#/server/tenant-elections';
-import { TokensIcon } from '@radix-ui/react-icons';
 import { useGoogleLogin } from '@react-oauth/google';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRight, BookOpen, Calendar, Info, LoaderCircle, Lock, Phone, User, Users2 } from 'lucide-react';
+import {
+  AlertCircle, ArrowLeft, ArrowRight, BookOpen, CalendarClock, Eye, EyeOff, FileSignature, KeyRound,
+  LoaderCircle, Lock, MessageSquareText, Phone, ShieldCheck, TimerReset, User, Users2, Vote,
+} from 'lucide-react';
 import moment from 'moment';
 import { useState } from 'react';
+
+type Mode = 'credential' | 'otp' | 'google';
+
+const PHASE_LOOK: Record<ElectionPhase, { label: string; chip: string; dot: string }> = {
+  live: { label: 'Voting is open', chip: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/30', dot: 'bg-emerald-400' },
+  upcoming: { label: 'Opens soon', chip: 'bg-amber-500/15 text-amber-300 ring-amber-400/30', dot: 'bg-amber-400' },
+  waiting: { label: 'Waiting to open', chip: 'bg-sky-500/15 text-sky-300 ring-sky-400/30', dot: 'bg-sky-400' },
+  closed: { label: 'Voting has closed', chip: 'bg-slate-500/20 text-slate-300 ring-slate-400/30', dot: 'bg-slate-400' },
+};
 
 export default function AuthElection({ data }: any) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const rightNow = new Date();
-  // Blocks every sign-in method (credential, OTP, Google) the same way:
-  // staged (not yet open), ended, or currently outside its voting window --
-  // matching the "INACTIVE" label shown on the public /elections listing.
-  const isElectionUnavailable = ['staged', 'ended'].includes(data?.status)
-    || rightNow < new Date(data?.startAt)
-    || rightNow > new Date(data?.endAt);
-  const { otp, maskPhone } = useAuthStore.getState();
-  const [ msg, setMsg ]:any = useState(null);
-  const [ loading, setLoading ] = useState(false)
-  
-  const [formData, setFormData]:any = useState({
-    username: '',
-    ... data?.authMode && data?.authMode?.toLowerCase() == 'credential' && ({ password: '' }),
-    ... data?.authMode && ['otp', 'aotp'].includes(data?.authMode?.toLowerCase()) && ({ phone: '' }),
-    ... data?.id && ({ electionId: data?.id }),
-    authMode: data?.authMode || 'credential',
-    otp: ''
-  });
+  const now = useNow();
+
+  const raw = (data?.authMode || 'credential').toLowerCase();
+  const mode: Mode = raw === 'google' ? 'google' : raw === 'otp' || raw === 'aotp' ? 'otp' : 'credential';
+  const userLabel: string = data?.placeholder?.username || 'Username';
+  const passLabel: string = data?.placeholder?.password || 'Password';
+
+  // Ballots are open only when the organiser has started the election AND the
+  // clock is inside its voting window (same rule as the /elections listing).
+  const phase = electionPhase(data, now);
+  const look = PHASE_LOOK[phase];
+  const isElectionUnavailable = phase !== 'live';
+  const start = data?.startAt ? new Date(data.startAt) : null;
+  const end = data?.endAt ? new Date(data.endAt) : null;
+  const progress = windowProgress(data, now);
+  const showRegister = mode !== 'google' && data?.showFeed && !['staged', 'ended'].includes(data?.status);
+
+  const [form, setForm] = useState({ username: '', password: '', phone: '', otp: '' });
+  const [showPassword, setShowPassword] = useState(false);
+  // OTP elections: set once the code has been sent (holds the masked phone).
+  // Kept in component state, not the persisted store, so a reload starts over
+  // with the username field instead of a code screen that can't succeed.
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const set = (name: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setForm((f) => ({ ...f, [name]: e.target.value }));
+    if (msg) setMsg(null);
+  };
+
+  const fail = (message: string) => {
+    setLoading(false);
+    setMsg(message);
+  };
+
+  /** Shared by every sign-in method: checks the voter record, then opens the ballot. */
+  const finishSignIn = (dt: any, otpStep = false) => {
+    if (!dt) return fail(otpStep ? 'That code is not right. Check the SMS and try again.' : 'We could not sign you in. Check your details and try again.');
+    const user: any = {
+      id: dt?.voters?.id,
+      username: dt?.voters?.username,
+      name: dt?.voters?.name,
+      phoneNumber: dt?.voters?.phoneNumber,
+      email: dt?.voters?.email,
+      electionId: dt?.voters?.electionId,
+      hasVoted: dt?.voters?.hasVoted,
+      electionTitle: dt?.elections?.title,
+      electionStatus: dt?.elections?.status,
+      electionStart: dt?.elections?.startAt,
+      electionEnd: dt?.elections?.endAt,
+      electionAutoStart: dt?.elections?.autoStop,
+      electionImageUrl: dt?.elections?.imageUrl,
+    };
+    if (user.electionId != data.id) return fail('You are not on the voters register for this election.');
+    if (user.hasVoted) return fail('A ballot has already been cast with these details.');
+    if (electionPhase({ status: user.electionStatus, startAt: user.electionStart, endAt: user.electionEnd }, new Date()) !== 'live') {
+      return fail('Voting is not open for this election right now.');
+    }
+    useAuthStore.getState().login(user, generateTokenCode());
+    useAuthStore.getState().clearOtp();
+    navigate({ to: `/vote/cast` });
+    queryClient.invalidateQueries({ queryKey: ['voter-page'] });
+  };
+
+  const onRequestError = (error: any) => {
+    console.error(error?.message);
+    fail(error?.message || 'Something went wrong. Please try again.');
+  };
 
   const loginMutation = useMutation({
     mutationFn: verifyVoterFn,
-    onSuccess: async (resp: any) => {
-      // OTP elections: step 1 only sends the code. The server never returns the
-      // OTP itself -- the voter record arrives from verifyVoterOtpFn once the
-      // code has been checked. 'sent' is just the flag that shows the OTP form.
+    onSuccess: (resp: any) => {
+      // OTP elections: step 1 only sends the code; the voter record arrives
+      // from verifyVoterOtpFn once the code has been checked.
       if (resp?.otpRequired) {
-        useAuthStore.getState().loadOtp('sent', resp?.maskPhone);
+        setCodeSentTo(resp?.maskPhone || 'your registered phone');
         setLoading(false);
         return;
       }
-
-      const dt = resp?.data;
-
-      if(dt){
-        // Initialize Store
-        const user:any = {
-          id: dt?.voters?.id,
-          username: dt?.voters?.username,
-          name: dt?.voters?.name,
-          phoneNumber: dt?.voters?.phoneNumber,
-          email: dt?.voters?.email,
-          electionId: dt?.voters?.electionId,
-          hasVoted: dt?.voters?.hasVoted,
-          electionTitle: dt?.elections?.title,
-          electionStatus: dt?.elections?.status,
-          electionStart: dt?.elections?.startAt,
-          electionEnd: dt?.elections?.endAt,
-          electionAutoStart: dt?.elections?.autoStop,
-          electionImageUrl: dt?.elections?.imageUrl,
-        }
-
-        if(user.electionId != data.id){
-          setLoading(false);
-          setMsg(`You are not a permitted voter !`);
-          setTimeout(() => setMsg(null),5000);
-          return false;
-        }
-
-        if(user.hasVoted){
-          setLoading(false);
-          setMsg(`Voter securely submitted a ballot!`);
-          setTimeout(() => setMsg(null),5000);
-          return false;
-        }
-        
-        // Is the current time inside the valid election bounds?
-        if (rightNow < user.electionStart || rightNow > user.electionEnd) {
-          setLoading(false);
-          setMsg("Election is inactive !");
-          setTimeout(() => setMsg(null),5000)
-          return false;
-        }
-        
-        const token = generateTokenCode()
-        useAuthStore.getState().login(user, token);
-        navigate({ to: `/vote/cast`});
-        queryClient.invalidateQueries({ queryKey: ['voter-page'] });
-        setLoading(false);
-
-      } else {
-        setLoading(false);
-        setMsg(resp?.message || "Invalid credentials. try again !");
-        setTimeout(() => setMsg(null), 5000)
-      }
+      if (!resp?.data && resp?.message) return fail(resp.message);
+      finishSignIn(resp?.data);
     },
-    onError: (error) => {
-      setLoading(false);
-      setMsg(null);
-      console.error(error.message)
-    }
+    onError: onRequestError,
   });
 
   const verifyMutation = useMutation({
     mutationFn: verifyVoterOtpFn,
-    onSuccess: async (resp: any) => {
-      const dt = resp?.data;
-      if(dt){
-        // Initialize Store
-        const user:any = {
-          id: dt?.voters?.id,
-          username: dt?.voters?.username,
-          name: dt?.voters?.name,
-          phoneNumber: dt?.voters?.phoneNumber,
-          email: dt?.voters?.email,
-          electionId: dt?.voters?.electionId,
-          hasVoted: dt?.voters?.hasVoted,
-          electionTitle: dt?.elections?.title,
-          electionStatus: dt?.elections?.status,
-          electionStart: dt?.elections?.startAt,
-          electionEnd: dt?.elections?.endAt,
-          electionAutoStart: dt?.elections?.autoStop,
-          electionImageUrl: dt?.elections?.imageUrl,
-        }
-
-        if(user.electionId != data.id){
-          setMsg(`You are not a permitted voter !`);
-          setTimeout(() => setMsg(null),5000);
-          setLoading(false);
-          return false;
-        }
-
-        if(user.hasVoted){
-          setMsg(`Voter securely submitted a ballot!`);
-          setTimeout(() => setMsg(null),5000);
-          setLoading(false);
-          return false;
-        }
-        
-        // Is the current time inside the valid election bounds?
-        if (rightNow < user.electionStart || rightNow > user.electionEnd) {
-          setLoading(false);
-          setMsg("Election is inactive !");
-          setTimeout(() => setMsg(null),5000)
-          return false;
-        }
-        
-        const token = generateTokenCode()
-        // authActions.login(user,token);
-        useAuthStore.getState().login(user, token);
-        setTimeout(() => useAuthStore.getState().clearOtp(), 3000);
-        navigate({ to: `/vote/cast`});
-        queryClient.invalidateQueries({ queryKey: ['voter-page'] });
-      
-      } else {
-        setLoading(false);
-        setMsg(resp?.message || "Invalid OTP. try again !");
-        setTimeout(() => setMsg(null),5000)
-      }
-      
+    onSuccess: (resp: any) => {
+      if (!resp?.data && resp?.message) return fail(resp.message);
+      finishSignIn(resp?.data, true);
     },
-     onError: (error) => {
-      setLoading(false);
-      console.error(error.message)
-     }
+    onError: onRequestError,
   });
 
-  const handleInputChange = (e:any) => {
-    const { name, value, type, checked } = e.target;
-    setFormData((prev: any) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
-  };
-
-  const handleSubmit = (e:any) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || isElectionUnavailable) return;
     setLoading(true);
-    loginMutation.mutate({ data: formData } as any)
+    setMsg(null);
+    if (codeSentTo) {
+      verifyMutation.mutate({ data: { otp: form.otp.trim(), electionId: data.id, username: form.username } } as any);
+      return;
+    }
+    loginMutation.mutate({
+      data: {
+        username: form.username,
+        ...(mode === 'credential' ? { password: form.password } : {}),
+        ...(mode === 'otp' ? { phone: form.phone } : {}),
+        electionId: data.id,
+        authMode: data?.authMode || 'credential',
+        otp: '',
+      },
+    } as any);
   };
 
-  
-  const handleGoogleSignIn = useGoogleLogin({
+  const googleLogin = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       const accessToken = tokenResponse?.access_token;
-      if (!accessToken) return;
+      if (!accessToken) return fail('Google sign-in did not complete. Please try again.');
       try {
         const resp: any = await fetchGoogleProfileFromServer({ data: { accessToken, electionId: data.id } } as any);
-        const dt = resp?.data;
-        if(dt){
-          // Initialize Store
-          const user:any = {
-            id: dt?.voters?.id,
-            username: dt?.voters?.username,
-            name: dt?.voters?.name,
-            phoneNumber: dt?.voters?.phoneNumber,
-            email: dt?.voters?.email,
-            electionId: dt?.voters?.electionId,
-            hasVoted: dt?.voters?.hasVoted,
-            electionTitle: dt?.elections?.title,
-            electionStatus: dt?.elections?.status,
-            electionStart: dt?.elections?.startAt,
-            electionEnd: dt?.elections?.endAt,
-            electionAutoStart: dt?.elections?.autoStop,
-            electionImageUrl: dt?.elections?.imageUrl,
-          }
-
-          if(user.electionId != data.id){
-            setMsg(`You are not a permitted voter !`);
-            setTimeout(() => setMsg(null),5000);
-            setLoading(false);
-            return false;
-          }
-
-          if(user.hasVoted){
-            setMsg(`Voter securely submitted a ballot!`);
-            setTimeout(() => setMsg(null),5000);
-            setLoading(false);
-            return false;
-          }
-           // 1. Structural evaluation block: Is the current time inside the valid election bounds?
-          if (rightNow < user.electionStart || rightNow > user.electionEnd) {
-            // alert("Election is inactive !");
-            setMsg("Election is inactive !");
-            setTimeout(() => setMsg(null),5000);
-            setLoading(false);
-            return false;
-          }
-
-          const token = generateTokenCode();
-          // authActions.login(user,token);
-          useAuthStore.getState().login(user, token);
-          navigate({ to: `/vote/cast`});
-          
-          queryClient.invalidateQueries({ queryKey: ['voter-page'] });
-
-        } else {
-           setLoading(false);
-           setMsg("Invalid credentials. try again !");
-           setTimeout(() => setMsg(null),5000)
-        }
-
+        if (!resp?.data && resp?.message) return fail(resp.message);
+        finishSignIn(resp?.data);
       } catch (err: any) {
-        setLoading(false);
-        console.error(err?.message);
-        setMsg(err?.message);
-        setTimeout(() => setMsg(null),5000)
+        onRequestError(err);
       }
     },
-    onError: (error: any) => {
-      setLoading(false);
-      console.error(error?.message);
-      setMsg(error?.message);
-      setTimeout(() => setMsg(null),5000)
-    },
+    onError: (error: any) => fail(error?.error_description || error?.message || 'Google sign-in failed. Please try again.'),
+    // Popup closed or blocked: don't leave the button spinning.
+    onNonOAuthError: () => setLoading(false),
   });
 
+  const countdown =
+    phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())}`
+    : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
+    : phase === 'waiting' ? 'Waiting for the organiser to open voting'
+    : phase === 'closed' && end ? `Closed ${moment(end).format('D MMM YYYY')}`
+    : null;
+
+  const unavailableNote =
+    phase === 'upcoming' && start ? `Voting opens ${moment(start).format('dddd D MMM [at] HH:mm')}. Come back then to sign in.`
+    : phase === 'waiting' ? 'The voting window has started, but the organiser has not opened the election yet. Please check back shortly.'
+    : phase === 'closed' ? 'This election has closed. Thank you to everyone who voted.'
+    : null;
+
+  const methodText = {
+    credential: `Sign in with the ${userLabel.toLowerCase()} and ${passLabel.toLowerCase()} sent to you.`,
+    otp: codeSentTo ? `Enter the code sent by SMS to ${codeSentTo}.` : `Enter your ${userLabel.toLowerCase()} and registered phone number. We'll text you a code.`,
+    google: 'Continue with the Google account registered for this election.',
+  }[mode];
+
   return (
-    <main className="relative">
-      <div className="min-h-screen  text-white antialiased font-sans">
-        <main className="w-full">
-          <section className="w-full max-w-7xl bg-[#0a192a] rounded-xl mx-auto sm:mt-24 px-4 sm:px-10 lg:px-6 pt-6 sm:pt-6 lg:pt-6 pb-8 animate-in fade-in zoom-in-95 duration-500">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 items-center">
-              <div>
-                  <div className="flex gap-3 mb-6">
-                    <h1 className="w-full text-lg sm:text-3xl md:text-2xl items-center font-bold tracking-tight text-zinc-400 mb-6 leading-tight text-center font-sans">
-                      {data?.tag?.replaceAll("-"," ")?.toUpperCase()}
-                    </h1>
-                  </div>
-                   {/* Logo */}
-                  <div className="relative sm:my-6 mx-auto py-4 h-28 w-28 sm:h-40 sm:w-40 flex items-center justify-center text-center">
-                    { data?.imageUrl && (
-                      <img
-                        alt={data.title}
-                        decoding="async"
-                        className="object-contain object-center"
-                        sizes="100vw"
-                        src={data?.imageUrl}
-                        style={{ position: "absolute", height: "100%", width: "100%", inset: 0, color: "transparent" }}
-                        srcSet={data?.imageUrl}
-                      />
-                    )}
-                  </div>
-              </div>
-               
-              
-              {/*  Login */}
-              <div>
-                {/* Rotating gradient-border glow (Uiverse.io by bhaveshxrawat) -- real content lives in the
-                    z-10 wrapper below since the ::before/::after pseudo-elements paint above static-flow children */}
-                <div className="card relative overflow-hidden bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 rounded-lg p-8 pb-12 shadow-xl before:content-[''] before:absolute before:inset-0 before:m-auto before:w-[100px] before:h-[130%] before:bg-[linear-gradient(180deg,var(--color-purple-400),var(--color-orange-400))] before:animate-[rotBGimg_6s_linear_infinite] after:content-[''] after:absolute after:bg-[#07182E] after:inset-[1px] after:rounded-lg">
-                <div className="relative z-10">
-                  <div className="mb-6">
-                    <h2 className="text-base sm:text-xl italic font-bold tracking-wide text-white mb-2 rel font-sans">
-                      VOTER LOGIN
-                    </h2>
-                    <p className="text-zinc-400 font-bold text-sm"> {data?.title}</p>
-                  </div>
-
-
-                  {/* Google Strategy */}
-                  { data?.authMode?.toLowerCase() == "google" && (
-                  <>
-                  <div className="mb-6">
-                    <button
-                      disabled={ loading || isElectionUnavailable }
-                      onClick={() => {
-                        setLoading(true);
-                        setTimeout(() =>  handleGoogleSignIn() ,2000);
-                      }}
-                      type="button"
-                      className="w-full px-4 py-3 bg-white text-black rounded-xl hover:bg-zinc-100 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-medium disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                    >
-                      {/* Google Custom SVG Icon */}
-                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-                        <path d="M20.945 11a9 9 0 1 1 -3.284 -5.997l-2.655 2.392a5.5 5.5 0 1 0 2.119 6.605h-4.125v-3h7.945"></path>
-                      </svg>
-                      { loading  ? <span className="animate-pulse">Connecting ...</span> : <span>Login with Google Account</span> }
-                    </button>
-                    { msg && (<div className="mt-4 text-red-300 text-sm text-center animate-pulse font-medium tracking-wide">{msg}</div>)}
-                  </div>
-                  
-                  </>
-                  )}
-
-                  {/* Separator */}
-                  <div className="relative mb-6">
-                    <div className="absolute inset-0 flex items-center">
-                      <div className="w-full border-t border-slate-600/20"></div>
-                    </div>
-                    <div className="relative flex justify-center text-sm">
-                      {/* <span className="px-2 bg-[#1c1c24] text-zinc-400 rounded">or</span> */}
-                    </div>
-                  </div>
-
-                  {/* Credential & OTP Strategy */}
-
-                  { ["credential","otp","aotp"].includes(data?.authMode?.toLowerCase()) && (
-                  <form onSubmit={handleSubmit} className="space-y-4 pb-10">
-                   
-                    {/* Credentials Strategy */}
-                    { !otp ?
-                      <>
-                      {/* Username Input */}
-                      <div className="group relative">
-                        <label className="block mb-1 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                          { ["credential", "otp", "aotp"].includes(data?.authMode?.toLowerCase()) ? (data?.placeholder?.username || "Identity") : "Identity" }
-                        </label>
-                        <div className="relative">
-                          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                            <User className="w-4 h-4 text-zinc-900" />
-                          </div>
-                          <input
-                            type="text"
-                            required
-                            name="username"
-                            value={formData.username}
-                            onChange={handleInputChange}
-                            className="block w-full pl-10 p-3.5 bg-white text-zinc-900 font-medium text-sm border-2 border-zinc-900 focus:outline-none focus:ring-0 focus:border-purple-600 transition-colors duration-200 ease-in-out"
-                            placeholder={["credential", "otp", "aotp"].includes(data?.authMode?.toLowerCase()) ? (data?.placeholder?.username || "Username") : "Username"}
-                          />
-                          <div className="absolute top-0 left-0 w-full h-full bg-zinc-200 -z-10 translate-x-1.5 translate-y-1.5 border-2 border-transparent transition-transform group-focus-within:translate-x-2.5 group-focus-within:translate-y-2.5"></div>
-                        </div>
-                      </div>
-
-                      {/* Password Input */}
-                      { data?.authMode?.toLowerCase() == "credential" && (
-                      <div className="group relative">
-                        <label className="block mb-1 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                          { data?.placeholder?.password || "Access Key" }
-                        </label>
-                        <div className="relative">
-                          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                            <Lock className="w-4 h-4 text-zinc-900" />
-                          </div>
-                          <input
-                            type="password"
-                            required
-                            name="password"
-                            value={formData.password}
-                            onChange={handleInputChange}
-                            className="block w-full pl-10 p-3.5 bg-white text-zinc-900 font-medium text-sm border-2 border-zinc-900 focus:outline-none focus:ring-0 focus:border-purple-600 transition-colors duration-200 ease-in-out"
-                            placeholder={data?.placeholder?.password || "Password"}
-                          />
-                          <div className="absolute top-0 left-0 w-full h-full bg-zinc-200 -z-10 translate-x-1.5 translate-y-1.5 border-2 border-transparent transition-transform group-focus-within:translate-x-2.5 group-focus-within:translate-y-2.5"></div>
-                        </div>
-                      </div>
-                      )}
-
-                      {/* Phone Input */}
-                      { ["otp","aotp"].includes(data?.authMode?.toLowerCase()) && (
-                      <div className="group relative">
-                        <label className="block mb-1 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                          Phone Number
-                        </label>
-                        <div className="relative">
-                          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                            <Phone className="w-4 h-4 text-zinc-900" />
-                          </div>
-                          <input
-                            type="tel"
-                            required
-                            name="phone"
-                            value={formData.phone}
-                            onChange={handleInputChange}
-                            className="block w-full pl-10 p-3.5 bg-white text-zinc-900 font-medium text-sm border-2 border-zinc-900 focus:outline-none focus:ring-0 focus:border-purple-600 transition-colors duration-200 ease-in-out"
-                            placeholder="Phone Number"
-                          />
-                          <div className="absolute top-0 left-0 w-full h-full bg-zinc-200 -z-10 translate-x-1.5 translate-y-1.5 border-2 border-transparent transition-transform group-focus-within:translate-x-2.5 group-focus-within:translate-y-2.5"></div>
-                        </div>
-                      </div>
-                      )}
-
-                      {/* Submit Button */}
-                      <button
-                        type="submit"
-                        disabled={ loading || isElectionUnavailable }
-                        className="relative inline-block w-full group mt-2 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                      >
-                        <span className="absolute top-0 left-0 w-full h-full transition-all duration-200 ease-out transform translate-x-1.5 translate-y-1.5 bg-purple-600 border-2 border-zinc-900 group-hover:translate-x-0 group-hover:translate-y-0"></span>
-                        <span className="relative flex items-center justify-center gap-2 w-full px-5 py-3.5 text-sm font-bold tracking-widest uppercase border-2 border-zinc-900 bg-white text-zinc-900">
-                           { loading
-                            ?   <>
-                                  <LoaderCircle className="h-4 w-4 animate-spin"/>
-                                  <span className="animate-pulse">Authenticating...</span>
-                                </>
-                            :
-                                <>
-                                   Login to Vote
-                                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                </>
-                            }
-                        </span>
-                      </button>
-
-                      </> :
-
-                      <div className="flex flex-col gap-4">
-                        {/* Verify OTP */}
-                          <div className="group relative">
-                            <label className="block mb-1 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                              Access Key
-                            </label>
-                            <div className="relative">
-                              <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                                <TokensIcon className="w-4 h-4 text-zinc-900" />
-                              </div>
-                              <input
-                                type="text"
-                                required
-                                name="otp"
-                                value={formData.otp}
-                                onChange={handleInputChange}
-                                className="block w-full pl-10 p-3.5 bg-white text-zinc-900 font-medium text-sm border-2 border-zinc-900 focus:outline-none focus:ring-0 focus:border-purple-600 transition-colors duration-200 ease-in-out"
-                                placeholder="Enter OTP Sent to Phone"
-                              />
-                              <div className="absolute top-0 left-0 w-full h-full bg-zinc-200 -z-10 translate-x-1.5 translate-y-1.5 border-2 border-transparent transition-transform group-focus-within:translate-x-2.5 group-focus-within:translate-y-2.5"></div>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => verifyMutation.mutate({ data: { otp: formData.otp, electionId: formData.electionId, username: formData.username }} as any) }
-                            disabled={ loading || isElectionUnavailable }
-                            className="relative inline-block w-full group disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <span className="absolute top-0 left-0 w-full h-full transition-all duration-200 ease-out transform translate-x-1.5 translate-y-1.5 bg-purple-600 border-2 border-zinc-900 group-hover:translate-x-0 group-hover:translate-y-0"></span>
-                            <span className="relative flex items-center justify-center gap-2 w-full px-5 py-3.5 text-sm font-bold tracking-widest uppercase border-2 border-zinc-900 bg-white text-zinc-900">
-                               { loading
-                                ?   <>
-                                      <LoaderCircle className="h-4 w-4 animate-spin"/>
-                                      <span className="animate-pulse">Verifying...</span>
-                                    </>
-                                :
-                                    <>
-                                      Verify to Vote
-                                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                                    </>
-                                }
-                            </span>
-                          </button>
-                          <p className="text-center text-sm text-zinc-400 ">
-                            Can't verify voter?{' '}&nbsp;&nbsp;
-                            <button
-                              type='button'
-                              onClick={() => useAuthStore.getState().clearOtp()}
-                              className="cursor-pointer text-purple-400 hover:text-purple-300 transition-colors font-medium"
-                            >
-                              Go back
-                            </button>
-                          </p>
-                          <div className="text-amber-400 text-xs text-center font-semibold animate-pulse"><div>Note: OTP has been sent to phone number</div><div className="italic tracking-widest">{maskPhone}</div></div>
-
-                      </div>
-                    }
-                      
-                    { msg && (<div className="text-red-300 text-sm text-center animate-pulse font-medium tracking-wide">{msg}</div>)}
-                  </form>
-                  )}
-                
-                  {/* Sign Up Redirect link */}
-                  {/* <p className="text-center text-sm text-zinc-400 mt-6">
-                    Can't access account?{' '}
-                    <a className="text-purple-400 hover:text-purple-300 transition-colors font-medium" href="/auth/signup">
-                      Verify voter
-                    </a>
-                  </p> */}
-                </div>
-                </div>
-              </div>
-              
-              {/* Notice */}
-              <div className="grid grid-cols-1 gap-4 mb-8">
-                     <div className="rounded-xl bg-[#f59e42]/8 py-4 px-6 flex items-center gap-4">
-                      <Calendar className="w-8 h-8 text-orange-400 shrink-0" />
-                      <div>
-                        <h3 className="text-base sm:text-lg italic font-bold text-white">Period of Voting</h3>
-                        <p className="text-sm text-zinc-300">Opens: { moment(data?.startAt).format("LLL") } <br/>Closes:  { moment(data?.endAt).format("LLL") }</p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[#6d28d9]/8 py-4 px-6 flex items-center gap-4">
-                      <Info className="w-8 h-8 text-purple-400 shrink-0" />
-                      <div>
-                        <h3 className="text=base sm:text-lg italic font-bold text-white">Election Status</h3>
-                        <p className="text-sm text-zinc-300">{ (rightNow < data.startAt) ? "INACTIVE" : data.status == 'staged' ? 'NOT STARTED': data.status == 'started'? 'LIVE & ON-GOING' : 'CLOSED'  }</p>
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-[#6d28d9]/8 py-4 px-6 flex items-center gap-4">
-                      <BookOpen className="w-8 h-8 text-purple-400 shrink-0" />
-                      <div>
-                        <h3 className="text=base sm:text-lg italic font-bold text-white">Voting Instructions</h3>
-                        <Link
-                          to="/vote/instruction/$electionTag"
-                          params={{ electionTag: data?.tag }}
-                          className="text-sm text-purple-400 hover:text-purple-300 transition-colors font-medium"
-                        >
-                          View step-by-step instructions
-                        </Link>
-                      </div>
-                    </div>
-                    {/* Voter lookup page only exists when the admin has show-feed enabled, and
-                        stops being relevant once the election isn't open for voting */}
-                    { data?.showFeed && !['staged', 'ended'].includes(data?.status) && (
-                    <div className="rounded-xl bg-[#6d28d9]/8 py-4 px-6 flex items-center gap-4">
-                      <Users2 className="w-8 h-8 text-purple-400 shrink-0" />
-                      <div>
-                        <h3 className="text=base sm:text-lg italic font-bold text-white">Check Eligibility</h3>
-                        <Link to="/vote/register/$electionTag" params={{ electionTag: data?.tag }} className="text-sm text-purple-400 hover:text-purple-300 transition-colors font-medium">
-                          View voters register
-                        </Link>
-                      </div>
-                    </div>
-                    )}
-              </div>
-             
-            </div>
-          </section>
-        </main>
+    <div className="relative min-h-screen overflow-hidden bg-[#0a192a] text-white antialiased">
+      {/* Backdrop */}
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="absolute -top-40 -left-32 h-[28rem] w-[28rem] rounded-full bg-purple-600/25 blur-3xl" />
+        <div className="absolute top-1/3 -right-40 h-[26rem] w-[26rem] rounded-full bg-emerald-500/10 blur-3xl" />
+        <div className="absolute inset-0 opacity-30 [background-image:radial-gradient(rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(ellipse_at_center,black,transparent_75%)]" />
       </div>
-    </main>
+
+      <div className="relative mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] content-center px-4 py-8 sm:px-8 sm:py-14 min-[64rem]:min-h-[calc(100vh-12rem)]">
+       <div className="animate-in fade-in slide-in-from-bottom-3 duration-500">
+        {/* One card: election details beside the form (stacked on small
+            screens, form first). Rotating gradient border from the original
+            login card: a gradient bar spins behind it, showing through the 2px gap. */}
+        <div className="relative overflow-hidden rounded-[1.75rem] bg-white/10 p-[2px] shadow-2xl shadow-black/40">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 m-auto h-[250%] w-[35%] bg-[linear-gradient(180deg,var(--color-purple-400),var(--color-orange-400))] animate-[rotBGimg_6s_linear_infinite] motion-reduce:animate-none"
+          />
+          <div className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[calc(1.75rem-2px)] bg-[#0c1d33] min-[64rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        {/* Election details */}
+        <section className="bg-linear-to-br from-purple-600/15 via-transparent to-emerald-500/[0.06] p-6 [border-top:1px_solid_rgba(255,255,255,0.08)] min-[40rem]:p-8 min-[64rem]:p-10 min-[64rem]:[border-top:0] min-[64rem]:[border-right:1px_solid_rgba(255,255,255,0.08)]">
+          <div className="flex gap-4 [flex-direction:row] [align-items:center] min-[64rem]:gap-6 min-[64rem]:[flex-direction:column] min-[64rem]:[align-items:flex-start]">
+            <div className="relative shrink-0">
+              <div aria-hidden className="absolute -inset-1 rounded-[1.6rem] bg-linear-to-br from-purple-500/60 via-purple-500/10 to-emerald-400/40 blur-sm" />
+              {data?.imageUrl ? (
+                <img
+                  src={data.imageUrl}
+                  alt=""
+                  className="relative size-[4rem] rounded-3xl bg-white object-contain p-1.5 min-[40rem]:size-[5rem] min-[64rem]:size-[6rem]"
+                />
+              ) : (
+                <div className="relative flex size-[4rem] items-center justify-center rounded-3xl bg-purple-600 text-2xl font-bold min-[40rem]:size-[5rem] min-[64rem]:size-[6rem] min-[64rem]:text-4xl">
+                  {data?.title?.charAt(0)?.toUpperCase()}
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-300">{data?.tag?.replaceAll('-', ' ')}</p>
+              <h1 style={{ fontFamily: "'Fraunces', serif" }} className="mt-1.5 text-2xl font-medium leading-tight tracking-tight text-balance min-[40rem]:text-3xl min-[64rem]:text-4xl">
+                {data?.title}
+              </h1>
+            </div>
+          </div>
+
+          {data?.description && data.description !== data.title && (
+            <p className="mt-4 text-sm leading-relaxed text-white/60 line-clamp-3">{data.description}</p>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${look.chip}`}>
+              <span className="relative flex h-2 w-2">
+                {phase === 'live' && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${look.dot}`} />}
+                <span className={`relative inline-flex h-2 w-2 rounded-full ${look.dot}`} />
+              </span>
+              {look.label}
+            </span>
+            {countdown && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-white/75 ring-1 ring-white/10" suppressHydrationWarning>
+                <TimerReset className="h-3.5 w-3.5" /> {countdown}
+              </span>
+            )}
+          </div>
+
+          {/* Voting window */}
+          {(start || end) && (
+            <div className="mt-6 rounded-2xl bg-black/20 p-4 ring-1 ring-white/10">
+              <div className="flex items-center justify-between gap-4 text-xs">
+                <div>
+                  <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Opens</p>
+                  <p className="mt-0.5 text-sm font-semibold">{start ? moment(start).format('D MMM YYYY, HH:mm') : 'Any time'}</p>
+                </div>
+                <CalendarClock className="h-5 w-5 shrink-0 text-purple-300" />
+                <div className="text-right">
+                  <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Closes</p>
+                  <p className="mt-0.5 text-sm font-semibold">{end ? moment(end).format('D MMM YYYY, HH:mm') : 'No end set'}</p>
+                </div>
+              </div>
+              {progress !== null && (
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
+                  <div
+                    className={`h-full rounded-full ${phase === 'live' ? 'bg-linear-to-r from-purple-500 to-emerald-400' : 'bg-white/25'}`}
+                    style={{ width: `${Math.max(progress * 100, phase === 'upcoming' ? 0 : 2)}%` }}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Trust points */}
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55">
+            <li className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-purple-300" /> One ballot per voter</li>
+            <li className="inline-flex items-center gap-1.5"><EyeOff className="h-4 w-4 text-purple-300" /> Choices kept secret</li>
+            <li className="inline-flex items-center gap-1.5"><FileSignature className="h-4 w-4 text-purple-300" /> Digitally signed ballots</li>
+          </ul>
+        </section>
+
+        {/* Sign-in form (first on phones and tablets) */}
+        <section className="p-6 min-[40rem]:p-8 min-[64rem]:p-10 max-[64rem]:[order:-1]">
+            <div>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  {/* Election name on small screens, where the details sit below the form. */}
+                  <p className="mb-3 [display:flex] items-center gap-2.5 min-[64rem]:[display:none]">
+                    {data?.imageUrl && <img src={data.imageUrl} alt="" className="size-[2rem] shrink-0 rounded-lg bg-white object-contain p-0.5" />}
+                    <span className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-purple-300">{data?.title}</span>
+                  </p>
+                  <h2 className="text-xl font-bold tracking-tight">{codeSentTo ? 'Enter your code' : 'Voter sign-in'}</h2>
+                  <p className="mt-1 text-sm leading-relaxed text-white/55">{methodText}</p>
+                </div>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-300 ring-1 ring-purple-400/20">
+                  {mode === 'google' ? <Vote className="h-5 w-5" /> : codeSentTo ? <MessageSquareText className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+                </span>
+              </div>
+
+              {mode === 'otp' && (
+                <ol className="mt-5 grid grid-cols-2 gap-2 text-[11px] font-semibold uppercase tracking-wider" aria-label="Sign-in steps">
+                  <li className={`rounded-full px-3 py-1.5 text-center ring-1 ${codeSentTo ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-400/25' : 'bg-purple-500/15 text-purple-200 ring-purple-400/30'}`}>
+                    1 · Your details
+                  </li>
+                  <li className={`rounded-full px-3 py-1.5 text-center ring-1 ${codeSentTo ? 'bg-purple-500/15 text-purple-200 ring-purple-400/30' : 'bg-white/[0.03] text-white/35 ring-white/10'}`} aria-current={codeSentTo ? 'step' : undefined}>
+                    2 · SMS code
+                  </li>
+                </ol>
+              )}
+
+              {unavailableNote && (
+                <div className="mt-5 flex gap-3 rounded-2xl bg-amber-500/10 p-3.5 text-sm leading-relaxed text-amber-100/90 ring-1 ring-amber-400/25">
+                  <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                  <span>{unavailableNote}</span>
+                </div>
+              )}
+
+              {mode === 'google' ? (
+                <button
+                  type="button"
+                  disabled={loading || isElectionUnavailable}
+                  onClick={() => { setMsg(null); setLoading(true); googleLogin(); }}
+                  className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-sm font-semibold text-zinc-900 shadow-lg transition-all hover:bg-zinc-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loading ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <GoogleMark />}
+                  {loading ? 'Connecting to Google…' : 'Continue with Google'}
+                </button>
+              ) : (
+                <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate={false}>
+                  {!codeSentTo ? (
+                    <>
+                      <Field id="voter-username" label={userLabel} icon={User}>
+                        <input
+                          id="voter-username"
+                          type="text"
+                          required
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          value={form.username}
+                          onChange={set('username')}
+                          disabled={isElectionUnavailable}
+                          placeholder={`Your ${userLabel.toLowerCase()}`}
+                          className={INPUT}
+                        />
+                      </Field>
+
+                      {mode === 'credential' && (
+                        <Field id="voter-password" label={passLabel} icon={KeyRound}>
+                          <input
+                            id="voter-password"
+                            type={showPassword ? 'text' : 'password'}
+                            required
+                            autoComplete="current-password"
+                            value={form.password}
+                            onChange={set('password')}
+                            disabled={isElectionUnavailable}
+                            placeholder={`Your ${passLabel.toLowerCase()}`}
+                            className={`${INPUT} pr-12`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            aria-label={showPassword ? `Hide ${passLabel.toLowerCase()}` : `Show ${passLabel.toLowerCase()}`}
+                            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-white/40 hover:text-white/80"
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
+                        </Field>
+                      )}
+
+                      {mode === 'otp' && (
+                        <Field id="voter-phone" label="Registered phone number" icon={Phone}>
+                          <input
+                            id="voter-phone"
+                            type="tel"
+                            inputMode="tel"
+                            required
+                            autoComplete="tel"
+                            value={form.phone}
+                            onChange={set('phone')}
+                            disabled={isElectionUnavailable}
+                            placeholder="e.g. 024 123 4567"
+                            className={INPUT}
+                          />
+                        </Field>
+                      )}
+                    </>
+                  ) : (
+                    <Field id="voter-code" label="Code from SMS" icon={MessageSquareText}>
+                      <input
+                        id="voter-code"
+                        type="text"
+                        required
+                        autoFocus
+                        autoComplete="one-time-code"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={form.otp}
+                        onChange={set('otp')}
+                        placeholder="Enter your code"
+                        className={`${INPUT} font-mono text-base tracking-[0.3em] uppercase placeholder:tracking-normal placeholder:normal-case`}
+                      />
+                    </Field>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading || isElectionUnavailable}
+                    className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-[#E3F09B] px-5 py-3.5 text-sm font-bold text-[#131313] shadow-[0_10px_30px_-10px_rgba(227,240,155,0.6)] transition-all hover:bg-[#c0ff14] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                  >
+                    {loading ? (
+                      <>
+                        <LoaderCircle className="h-4 w-4 animate-spin" /> {codeSentTo ? 'Checking code…' : mode === 'otp' ? 'Sending code…' : 'Signing in…'}
+                      </>
+                    ) : (
+                      <>
+                        {codeSentTo ? 'Verify and vote' : mode === 'otp' ? 'Send my code' : 'Sign in to vote'}
+                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      </>
+                    )}
+                  </button>
+
+                  {codeSentTo && (
+                    <button
+                      type="button"
+                      onClick={() => { setCodeSentTo(null); setForm((f) => ({ ...f, otp: '' })); setMsg(null); }}
+                      className="mx-auto flex items-center gap-1.5 text-xs font-medium text-white/50 hover:text-white"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" /> Use different details
+                    </button>
+                  )}
+                </form>
+              )}
+
+              {msg && (
+                <div role="alert" className="mt-4 flex gap-2.5 rounded-2xl bg-rose-500/10 p-3.5 text-sm text-rose-100 ring-1 ring-rose-400/25 animate-in fade-in slide-in-from-top-1 duration-200">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
+                  <span>{msg}</span>
+                </div>
+              )}
+
+              <div className="mt-6 grid gap-2 border-t border-white/10 pt-5">
+                <Link
+                  to="/vote/instruction/$electionTag"
+                  params={{ electionTag: data?.tag }}
+                  className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/70 ring-1 ring-white/5 transition-colors hover:bg-white/[0.04] hover:text-white"
+                >
+                  <BookOpen className="h-4 w-4 text-purple-300" />
+                  <span className="flex-1">How to vote: step-by-step guide</span>
+                  <ArrowRight className="h-3.5 w-3.5 opacity-40 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+                </Link>
+                {showRegister && (
+                  <Link
+                    to="/vote/register/$electionTag"
+                    params={{ electionTag: data?.tag }}
+                    className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/70 ring-1 ring-white/5 transition-colors hover:bg-white/[0.04] hover:text-white"
+                  >
+                    <Users2 className="h-4 w-4 text-purple-300" />
+                    <span className="flex-1">Forgot your {userLabel.toLowerCase()}? Check the voters register</span>
+                    <ArrowRight className="h-3.5 w-3.5 opacity-40 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  </Link>
+                )}
+              </div>
+            </div>
+        </section>
+          </div>
+        </div>
+        <p className="mt-4 text-center text-xs text-white/40">
+          <Lock className="mr-1 inline h-3.5 w-3.5 -translate-y-px" /> Secure voting by Heravote. Never share your sign-in details.
+        </p>
+       </div>
+      </div>
+    </div>
+  );
+}
+
+const INPUT =
+  'block w-full rounded-2xl border border-white/10 bg-white/[0.05] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-white/30 transition-colors focus:border-purple-400/70 focus:bg-white/[0.07] focus:outline-none focus:ring-4 focus:ring-purple-500/15 disabled:cursor-not-allowed disabled:opacity-50';
+
+function Field({ id, label, icon: Icon, children }: { id: string; label: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-white/60">{label}</label>
+      <div className="relative">
+        <Icon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function GoogleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
+      <path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.17 3.57-8.81z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.29v3.1A12 12 0 0 0 12 24z" />
+      <path fill="#FBBC05" d="M5.29 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.29a12 12 0 0 0 0 10.8l4-3.1z" />
+      <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.6 4.58 1.79l3.43-3.43A11.5 11.5 0 0 0 12 0 12 12 0 0 0 1.29 6.6l4 3.1C6.23 6.86 8.88 4.75 12 4.75z" />
+    </svg>
   );
 }
