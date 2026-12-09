@@ -48,7 +48,8 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
       .from(events)
       .leftJoin(categories, eq(categories.eventId, events.id))
       .leftJoin(contestants, eq(contestants.categoryId, categories.id))
-      .where(eq<any>(events.isActive, true))
+      // Public events, with voting open or closed (isActive); hidden ones are left out.
+      .where(eq<any>(events.isPublic, true))
       .groupBy(events.id)
       .orderBy(desc(events.createdAt));
   });
@@ -65,7 +66,7 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
     const [eventRecord] = await db
       .select()
       .from(events)
-      .where(and(eq<any>(events.id, eventId), eq<any>(events.isActive, true)));
+      .where(and(eq<any>(events.id, eventId), eq<any>(events.isPublic, true)));
 
     if (!eventRecord) {
       throw new Error("This event isn't available right now. It may have ended or not be open for voting yet.");
@@ -138,7 +139,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
       .select({ category: categories, event: events })
       .from(categories)
       .innerJoin(events, eq(categories.eventId, events.id))
-      .where(and(eq<any>(categories.id, categoryId), eq<any>(events.isActive, true)));
+      .where(and(eq<any>(categories.id, categoryId), eq<any>(events.isPublic, true)));
 
     if (!row) {
       throw new Error("This category isn't available right now. Its event may have ended or not be open for voting yet.");
@@ -164,6 +165,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,
         eventType: row.event.eventType,
+        isActive: row.event.isActive,
       },
       contestants: contestantRows.map((c) => ({
         id: c.id,
@@ -187,7 +189,7 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
       .from(contestants)
       .innerJoin(categories, eq(contestants.categoryId, categories.id))
       .innerJoin(events, eq(categories.eventId, events.id))
-      .where(and(eq<any>(contestants.code, code), eq<any>(events.isActive, true)));
+      .where(and(eq<any>(contestants.code, code), eq<any>(events.isPublic, true)));
 
     if (!row) {
       throw new Error(`We couldn't find an active nominee with the code ${code}. Please check the code and try again.`);
@@ -211,8 +213,26 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
         endAt: row.event.endAt,
         unitPrice: row.event.unitPrice,
         eventType: row.event.eventType,
+        isActive: row.event.isActive,
       },
     };
+  });
+
+// Public: is voting open for this nominee's event right now? Checked just
+// before a voter pays, so an event closed while the vote modal was open
+// can't take a payment it would then refuse to count (creditCardVote only
+// counts votes for events with voting open).
+export const getVotingOpenFn = createServerFn({ method: 'GET' })
+  .middleware([arcjetMiddleware])
+  .handler(async ({ data: contestantId }: any) => {
+    if (!isUuid(contestantId)) return { open: false };
+    const [row] = await db
+      .select({ isActive: events.isActive, isPublic: events.isPublic })
+      .from(contestants)
+      .innerJoin(categories, eq(contestants.categoryId, categories.id))
+      .innerJoin(events, eq(categories.eventId, events.id))
+      .where(eq<any>(contestants.id, contestantId));
+    return { open: !!row?.isActive && !!row?.isPublic };
   });
 
 export const getEventsFn = createServerFn({ method: 'GET' })
@@ -233,6 +253,7 @@ export const getEventsFn = createServerFn({ method: 'GET' })
         paymentAmount: events.paymentAmount,
         paymentDeduction: events.paymentDeduction,
         isActive: events.isActive,
+        isPublic: events.isPublic,
         adminId: events.adminId,
         createdAt: events.createdAt,
         eventType: events.eventType,
@@ -299,6 +320,7 @@ export const createEventFn = createServerFn({ method: 'POST' })
         endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
         unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
         isActive: data.get("isActive") === "true",
+        isPublic: data.get("isPublic") !== "false",
         eventType,
         votingCycle,
         adminId: targetAdminId,
@@ -342,6 +364,8 @@ export const updateEventFn = createServerFn({ method: 'POST' })
           endAt: data.get("endAt") ? new Date(data.get("endAt") as string) : null,
           unitPrice: data.get("unitPrice") ? Number(data.get("unitPrice")) : null,
           isActive: data.get("isActive") === "true",
+          // Only change visibility when the form sends it.
+          ...(data.get("isPublic") != null && { isPublic: data.get("isPublic") !== "false" }),
           eventType,
           votingCycle,
           ...(imageUrl && { imageUrl }),
@@ -365,6 +389,27 @@ export const updateEventActiveStateFn = createServerFn({ method: 'POST' })
     const [updated] = await db
       .update(events)
       .set({ isActive: !!isActive })
+      .where(
+        admin.role === 'super'
+          ? eq<any>(events.id, eventId)
+          : and(eq<any>(events.id, eventId), eventOwnerScope(admin))
+      )
+      .returning();
+
+    return updated;
+  });
+
+// Show or hide the event on the public site. Independent of voting
+// (isActive): a hidden event can't be reached by voters at all.
+export const updateEventVisibilityFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware, authMiddleware])
+  .handler(async ({ context, data }: any) => {
+    const admin: any = context?.user;
+    const { eventId, isPublic } = data;
+
+    const [updated] = await db
+      .update(events)
+      .set({ isPublic: !!isPublic })
       .where(
         admin.role === 'super'
           ? eq<any>(events.id, eventId)
@@ -475,6 +520,7 @@ export const getEventOverviewFn = createServerFn({ method: 'GET' })
       withdrawn: revenue.withdrawn,
       balance: revenue.balance,
       isActive: eventRecord.isActive,
+      isPublic: eventRecord.isPublic,
       createdAt: eventRecord.createdAt ? eventRecord.createdAt.toISOString() : null,
       counts: {
         categories: categoriesCountResult?.count ?? 0,

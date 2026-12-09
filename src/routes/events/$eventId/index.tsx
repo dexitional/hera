@@ -7,6 +7,7 @@ import NomineeGrid from "#/components/event/NomineeGrid";
 import { usesCategories } from "#/lib/event-types";
 import moment from "moment";
 import { PanelSkeleton } from "#/components/ui/skeleton";
+import VotingClosedNotice from "#/components/event/VotingClosedNotice";
 
 const eventQueryOptions = (eventId: any) => ({
   queryKey: ["event-page", eventId],
@@ -71,7 +72,7 @@ function RouteComponent() {
                     : "bg-slate-500 text-white"
               }`}
             >
-              {status === "LIVE" ? "Live" : status === "UPCOMING" ? "Upcoming" : "Past"}
+              {!event.isActive ? "Voting closed" : status === "LIVE" ? "Live" : status === "UPCOMING" ? "Upcoming" : "Past"}
             </span>
           </div>
 
@@ -79,6 +80,8 @@ function RouteComponent() {
           <p className="mt-4 w-full text-base md:text-lg text-zinc-300 whitespace-pre-line wrap-break-word">
             {event.description}
           </p>
+
+          {!event.isActive && <VotingClosedNotice className="mt-5 max-w-2xl" />}
 
           <div className="flex items-center gap-3 flex-wrap mt-6">
             {withCategories ? (
@@ -141,6 +144,7 @@ function RouteComponent() {
               nominees={event.nominees}
               event={{ id: event.id, title: event.title, unitPrice: event.unitPrice, imageUrl: event.imageUrl }}
               emptyText="No contestants have been added to this event yet."
+              votingOpen={!!event.isActive}
             />
           </>
         ) : (

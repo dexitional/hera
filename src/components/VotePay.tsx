@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, CreditCard, Minus, Phone, Plus, ShoppingCart } from 'lucide-react';
 import { normalizePhone } from '#/lib/phone';
 import { openPaystackCheckout } from '#/lib/paystack';
-import { verifyAndCastCardVoteFn } from '#/server/tenant-events';
+import { getVotingOpenFn, verifyAndCastCardVoteFn } from '#/server/tenant-events';
 import { modalPage, wait, type ModalNominee, type ModalReceipt } from '#/lib/utils';
 
 const MAX_VOTES = 1000;
@@ -56,6 +56,20 @@ export default function VotePay({
 
     setErrorMessage(null);
     setIsProcessing(true);
+
+    // The organiser may have closed voting since this page loaded; votes for a
+    // closed event aren't counted, so stop before the voter pays.
+    try {
+      const status: any = await getVotingOpenFn({ data: nominee.id } as any);
+      if (!status?.open) {
+        setErrorMessage('Voting for this event has closed. No payment was taken.');
+        setIsProcessing(false);
+        return;
+      }
+    } catch {
+      // Couldn't check (network blip): carry on; the server still refuses
+      // to count votes for a closed event.
+    }
 
     // Close our own dialog before handing off to Paystack -- two overlapping modal
     // systems (our Radix dialog and Paystack's injected iframe) fight over focus and

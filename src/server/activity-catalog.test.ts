@@ -28,7 +28,7 @@ describe('activity catalog', () => {
   it('writes readable sentences', () => {
     expect(describeCall(entry('updateEventFn'), null, null, 'Miss Ghana')).toBe('Updated event "Miss Ghana"')
     expect(describeCall(entry('deleteEventTransactionFn'), 't1', null, undefined)).toBe('Deleted a vote transaction')
-    expect(describeCall(entry('updateEventActiveStateFn'), { isActive: false }, null, 'X')).toBe('Deactivated event "X"')
+    expect(describeCall(entry('updateEventActiveStateFn'), { isActive: false }, null, 'X')).toBe('Closed voting for event "X"')
     expect(describeCall(entry('resetEventFn'), { parts: { transactions: true, nominees: true, categories: false } }, null, 'X'))
       .toBe('Reset event "X" (removed transactions, nominees)')
     expect(describeCall(entry('recordWithdrawalFn'), { amount: 1250 }, null, 'X')).toBe('Recorded a payout of GH₵1,250.00 for event "X"')

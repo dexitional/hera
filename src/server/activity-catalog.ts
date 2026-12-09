@@ -83,7 +83,11 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
   updateEventFn: { action: 'event.update', category: 'events', target: 'event', text: ({ t }) => `Updated event${t}` },
   updateEventActiveStateFn: {
     action: 'event.active', category: 'events', target: 'event', id: by('eventId'),
-    text: ({ t, data }) => `${on(field(data, 'isActive')) ? 'Activated' : 'Deactivated'} event${t}`,
+    text: ({ t, data }) => `${on(field(data, 'isActive')) ? 'Opened voting for' : 'Closed voting for'} event${t}`,
+  },
+  updateEventVisibilityFn: {
+    action: 'event.visibility', category: 'events', target: 'event', id: by('eventId'),
+    text: ({ t, data }) => `${on(field(data, 'isPublic')) ? 'Made' : 'Hid'} event${t}${on(field(data, 'isPublic')) ? ' public' : ' from the public site'}`,
   },
   transferEventFn: {
     action: 'event.transfer', category: 'events', target: 'event', id: by('eventId'),

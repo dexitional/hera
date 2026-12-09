@@ -16,7 +16,7 @@ export default function EventAdminForm({ data, forUserId, forUserName }: any) {
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [formData, setFormData] = useState<any>(data ?? { isActive: true, eventType: 'dinner', votingCycle: 'none' });
+  const [formData, setFormData] = useState<any>(data ?? { isActive: true, isPublic: true, eventType: 'dinner', votingCycle: 'none' });
   const eventType = asEventType(formData?.eventType);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
@@ -523,17 +523,33 @@ export default function EventAdminForm({ data, forUserId, forUserName }: any) {
                             <ToggleLeft className="w-3.5 h-3.5 text-zinc-500" />
                             <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Event Status</span>
                           </div>
-                          <div className="order-1 col-span-8 flex items-center">
-                            <input
-                              type="checkbox"
-                              id="isActive"
-                              checked={!!formData?.isActive}
-                              onChange={() => handleCheckboxChange("isActive")}
-                              className="w-4 h-4 rounded text-purple-600 bg-[#0a192a]/50 border-zinc-700 focus:ring-purple-500 accent-purple-500 cursor-pointer"
-                            />
-                            <label htmlFor="isActive" className="ml-2 text-xs text-zinc-400 cursor-pointer select-none">
-                              Event is live and open to accept public votes.
-                            </label>
+                          <div className="order-1 col-span-8 flex flex-col gap-3">
+                            <div className="flex items-start">
+                              <input
+                                type="checkbox"
+                                id="isPublic"
+                                checked={formData?.isPublic !== false}
+                                onChange={() => setFormData((prev: any) => ({ ...prev, isPublic: prev?.isPublic === false }))}
+                                className="mt-0.5 w-4 h-4 rounded text-purple-600 bg-[#0a192a]/50 border-zinc-700 focus:ring-purple-500 accent-purple-500 cursor-pointer"
+                              />
+                              <label htmlFor="isPublic" className="ml-2 text-xs text-zinc-400 cursor-pointer select-none">
+                                Show this event on the public site.
+                                <span className="block text-zinc-500">Leave unticked while you're still setting it up.</span>
+                              </label>
+                            </div>
+                            <div className="flex items-start">
+                              <input
+                                type="checkbox"
+                                id="isActive"
+                                checked={!!formData?.isActive}
+                                onChange={() => handleCheckboxChange("isActive")}
+                                className="mt-0.5 w-4 h-4 rounded text-purple-600 bg-[#0a192a]/50 border-zinc-700 focus:ring-purple-500 accent-purple-500 cursor-pointer"
+                              />
+                              <label htmlFor="isActive" className="ml-2 text-xs text-zinc-400 cursor-pointer select-none">
+                                Voting is open.
+                                <span className="block text-zinc-500">When off, the event stays on the site and shows "Voting closed".</span>
+                              </label>
+                            </div>
                           </div>
                         </div>
                       </div>

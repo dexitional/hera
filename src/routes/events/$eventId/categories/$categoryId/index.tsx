@@ -6,6 +6,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { ArrowLeft, Clock, Users } from "lucide-react";
 import moment from "moment";
 import { PanelSkeleton } from "#/components/ui/skeleton";
+import VotingClosedNotice from "#/components/event/VotingClosedNotice";
 
 const categoryQueryOptions = (categoryId: any) => ({
   queryKey: ["category-page", categoryId],
@@ -55,6 +56,7 @@ function RouteComponent() {
               <p className="text-base text-zinc-400 mb-4 max-w-3xl">
                 {category.description}
               </p>
+              {category.event.isActive === false && <VotingClosedNotice className="mb-4 max-w-2xl" />}
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 text-sm text-zinc-400">
                 <div className="flex flex-row items-center gap-3 sm:gap-4">
                   <span className="flex items-center gap-2">
@@ -78,6 +80,7 @@ function RouteComponent() {
           event={{ id: category.event.id, title: category.event.title, unitPrice: category.event.unitPrice, imageUrl: category.event.imageUrl }}
           emptyText="There are no nominees in this category at the moment."
           backdrop
+          votingOpen={category.event.isActive !== false}
         />
       </main>
     </div>

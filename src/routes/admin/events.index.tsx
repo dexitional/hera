@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import {
   Plus, Search, Edit2, Trash2, Sliders,
-  Sparkles, Filter, ChevronDown, CheckCircle, XCircle, FolderTree, Coins, ImageOff
+  Sparkles, Filter, ChevronDown, CheckCircle, XCircle, FolderTree, Coins, ImageOff, EyeOff,
 } from "lucide-react";
 import { deleteEventFn, getEventsFn } from "#/server/tenant-events";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -210,6 +210,13 @@ function EventsDirectory() {
                             </span>
                           )}
                         </div>
+                        {event.isPublic === false && (
+                          <div className="mt-1.5 flex justify-center">
+                            <span title="Not shown on the public site" className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 bg-zinc-900 border border-zinc-800 px-2 py-0.5 rounded-full">
+                              <EyeOff className="w-3 h-3" /> Hidden
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       <td className="px-6 py-4 align-middle text-right">

@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Clock, Search, ThumbsUp, Users } from "lucide-re
 import moment from "moment";
 import { useRef, useState } from "react";
 import { PanelSkeleton } from "#/components/ui/skeleton";
+import VotingClosedNotice from "#/components/event/VotingClosedNotice";
 
 function getEventStatus(event: any, now: Date): "LIVE" | "UPCOMING" | "ENDED" {
   if (!event.isActive) return "ENDED";
@@ -70,6 +71,7 @@ function RouteComponent() {
               </h1>
             </div>
             <p className="text-sm text-zinc-400 mb-3">{event.description}</p>
+            {!event.isActive && <VotingClosedNotice className="mb-4 max-w-2xl" />}
 
             <div className="flex items-center gap-3 text-xs sm:text-sm text-zinc-400 mb-1 flex-wrap">
               <button
@@ -138,7 +140,7 @@ function RouteComponent() {
                         status === "LIVE" ? "bg-green-500" : status === "UPCOMING" ? "bg-amber-500" : "bg-slate-500"
                       }`}
                     >
-                      {status === "LIVE" ? "Active" : status === "UPCOMING" ? "Upcoming" : "Ended"}
+                      {!event.isActive ? "Voting closed" : status === "LIVE" ? "Active" : status === "UPCOMING" ? "Upcoming" : "Ended"}
                     </span>
                   </div>
                   <div className="flex-1">

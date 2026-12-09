@@ -167,7 +167,7 @@ function RouteComponent() {
                                 : "bg-slate-500 text-white"
                           }`}
                         >
-                          {status === "LIVE" ? "Ongoing" : status === "UPCOMING" ? "Upcoming" : "Ended"}
+                          {!event.isActive ? "Voting closed" : status === "LIVE" ? "Ongoing" : status === "UPCOMING" ? "Upcoming" : "Ended"}
                         </span>
                       </div>
                     </div>
