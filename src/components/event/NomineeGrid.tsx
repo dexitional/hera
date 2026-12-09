@@ -3,6 +3,7 @@ import { Image as ImageIcon, Link2, ScanQrCode, User, Users } from 'lucide-react
 import { Dialog, DialogTrigger } from '#/components/ui/dialog'
 import PayMode from '#/components/PayMode'
 import NomineeBackdrop from '#/components/event/NomineeBackdrop'
+import { VotingClosedButton } from '#/components/event/VotingClosedNotice'
 import { modalPage, useModalPageState, type ModalNominee } from '#/lib/utils'
 
 export type GridNominee = {
@@ -26,12 +27,15 @@ export default function NomineeGrid({
   event,
   emptyText = 'There are no nominees here at the moment.',
   backdrop = false,
+  votingOpen = true,
 }: {
   nominees: GridNominee[]
   event: { id: string; title: string; unitPrice: number | null; imageUrl?: string | null }
   emptyText?: string
   /** Show the flyer / event logo behind each (uncropped) photo; off = photo fills the frame. */
   backdrop?: boolean
+  /** False when the organiser has closed voting: "Vote Now" becomes a greyed "Voting closed". */
+  votingOpen?: boolean
 }) {
   const modal = useModalPageState()
 
@@ -128,14 +132,18 @@ export default function NomineeGrid({
                       </Link>
                     </div>
                     <div className="flex gap-3">
-                      <DialogTrigger asChild>
-                        <button
-                          onClick={() => openVoteModal(contestant)}
-                          className="flex-1 px-4 py-3 bg-[#E3F09B] hover:bg-[#c0ff14] text-[#131313] rounded-lg shadow-[5px_5px_10px_rgba(0,0,0,0.116)] transition-all duration-500 active:scale-[0.97] flex items-center justify-center gap-2 group text-sm font-bold"
-                        >
-                          Vote Now
-                        </button>
-                      </DialogTrigger>
+                      {votingOpen ? (
+                        <DialogTrigger asChild>
+                          <button
+                            onClick={() => openVoteModal(contestant)}
+                            className="flex-1 px-4 py-3 bg-[#E3F09B] hover:bg-[#c0ff14] text-[#131313] rounded-lg shadow-[5px_5px_10px_rgba(0,0,0,0.116)] transition-all duration-500 active:scale-[0.97] flex items-center justify-center gap-2 group text-sm font-bold"
+                          >
+                            Vote Now
+                          </button>
+                        </DialogTrigger>
+                      ) : (
+                        <VotingClosedButton className="flex-1" />
+                      )}
                       <DialogTrigger asChild>
                         <button
                           onClick={() => openProfileModal(contestant)}

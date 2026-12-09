@@ -232,6 +232,13 @@
       "when": 1796751624290,
       "tag": "0032_bulk_sms",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1796806193966,
+      "tag": "0033_event_visibility",
+      "breakpoints": true
     }
   ]
 }

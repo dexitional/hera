@@ -9,6 +9,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Award, ArrowLeft, Clapperboard, Image as ImageIcon, QrCode, ThumbsUp, User } from 'lucide-react'
 import { MediaPlayer } from '#/components/media/MediaEmbed'
 import NomineeBackdrop from '#/components/event/NomineeBackdrop'
+import { VotingClosedButton } from '#/components/event/VotingClosedNotice'
 
 const nomineeQueryOptions = (nomineeId: any) => ({
   queryKey: ["nominee-page", nomineeId],
@@ -27,7 +28,10 @@ function RouteComponent() {
   const { nomineeId } = Route.useParams();
   const { data: nominee }: any = useSuspenseQuery(nomineeQueryOptions(nomineeId));
   const modal = useModalPageState();
+  // The organiser closed voting: the page stays up, voting is greyed out.
+  const votingOpen = nominee.event.isActive !== false;
   const openVoteModal = () => {
+    if (!votingOpen) return;
     const nomineeContext: ModalNominee = {
       id: nominee.id,
       name: nominee.name,
@@ -170,12 +174,12 @@ function RouteComponent() {
                       keyboard/screen-reader control). */}
                   <div
                     onClick={openVoteModal}
-                    className="rounded-3xl p-5 sm:p-10! flex flex-col gap-4 shadow-md transition-all duration-300 group bg-[#6d28d9]/8 cursor-pointer hover:bg-[#6d28d9]/15 ring-1 ring-transparent hover:ring-purple-400/40"
+                    className={`rounded-3xl p-5 sm:p-10! flex flex-col gap-4 shadow-md transition-all duration-300 group ${votingOpen ? 'bg-[#6d28d9]/8 cursor-pointer hover:bg-[#6d28d9]/15 ring-1 ring-transparent hover:ring-purple-400/40' : 'bg-slate-600/10 ring-1 ring-slate-600/30 grayscale-[0.6]'}`}
                   >
                     <div className="flex items-center justify-between">
-                      <ThumbsUp className="w-8 h-8 text-purple-300" />
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-green-500 text-white">
-                        Active
+                      <ThumbsUp className={`w-8 h-8 ${votingOpen ? 'text-purple-300' : 'text-slate-500'}`} />
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold text-white ${votingOpen ? 'bg-green-500' : 'bg-slate-500'}`}>
+                        {votingOpen ? 'Active' : 'Closed'}
                       </span>
                     </div>
                     <div className="flex-1">
@@ -183,10 +187,10 @@ function RouteComponent() {
                         className="text-xl font-extrabold mb-2 group-hover:text-purple-200 transition-colors"
                         style={{ fontFamily: "Inter, sans-serif" }}
                       >
-                        Vote Now
+                        {votingOpen ? 'Vote Now' : 'Voting closed'}
                       </h2>
                       <p className="text-sm text-zinc-300 mb-4">
-                        Support {nominee.name} in {nominee.category.isDefault ? nominee.event.title : nominee.category.name}
+                        {votingOpen ? 'Support' : 'Voting has closed for'} {nominee.name} in {nominee.category.isDefault ? nominee.event.title : nominee.category.name}
                       </p>
                       {nominee.event.unitPrice != null && (
                         <p className="text-sm text-zinc-300">
@@ -195,6 +199,7 @@ function RouteComponent() {
                         </p>
                       )}
                     </div>
+                    {votingOpen ? (
                     <DialogTrigger asChild>
                       <button
                         type="button"
@@ -205,6 +210,9 @@ function RouteComponent() {
                         Vote Now
                       </button>
                     </DialogTrigger>
+                    ) : (
+                      <VotingClosedButton className="w-full rounded-2xl" />
+                    )}
                   </div>
                 </div>
               </div>

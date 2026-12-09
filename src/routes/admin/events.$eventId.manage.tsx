@@ -2,11 +2,11 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Sliders, FolderTree, UserCheck, Coins, ArrowUpRight, Plus,
   Percent, CircleDollarSign, BarChart3, LayoutGrid, Flame, Pencil,
-  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw, WandSparkles, MessageSquareText,
+  ArrowLeft, Loader2, Receipt, Activity, FileSpreadsheet, Landmark, RotateCcw, WandSparkles, MessageSquareText, Eye, EyeOff,
 } from "lucide-react";
 import { EventResetDialog } from "#/components/admin/EventResetDialog";
 import { EventOwnerPanel } from "#/components/admin/EventOwnerPanel";
-import { exportEventResultsToExcelFn, getEventOverviewFn, updateEventActiveStateFn } from "#/server/tenant-events";
+import { exportEventResultsToExcelFn, getEventOverviewFn, updateEventActiveStateFn, updateEventVisibilityFn } from "#/server/tenant-events";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ManageDashboardSkeleton } from "#/components/ui/skeleton";
@@ -41,9 +41,11 @@ function ManageEventConsole() {
   const [resetOpen, setResetOpen] = useState(false);
 
   const [isActive, setIsActive] = useState<boolean>(!!event.isActive);
+  const [isPublic, setIsPublic] = useState<boolean>(event.isPublic !== false);
   const [isExportingResults, setIsExportingResults] = useState(false);
 
   const activeStateMutation = useMutation({ mutationFn: updateEventActiveStateFn });
+  const visibilityMutation = useMutation({ mutationFn: updateEventVisibilityFn });
 
   const handleExportResults = async () => {
     try {
@@ -93,6 +95,16 @@ function ManageEventConsole() {
     setIsActive(nextIsActive);
     activeStateMutation.mutate({ data: { eventId, isActive: nextIsActive } } as any, {
       onError: () => setIsActive(!nextIsActive),
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-overview', eventId] }),
+    });
+  };
+
+  const handleToggleVisibility = () => {
+    if (visibilityMutation.isPending) return;
+    const next = !isPublic;
+    setIsPublic(next);
+    visibilityMutation.mutate({ data: { eventId, isPublic: next } } as any, {
+      onError: () => setIsPublic(!next),
       onSuccess: () => queryClient.invalidateQueries({ queryKey: ['event-overview', eventId] }),
     });
   };
@@ -180,15 +192,30 @@ function ManageEventConsole() {
             <span className="text-[9px] font-bold uppercase tracking-wide leading-none">Edit</span>
           </Link>
 
-          {/* Real-time Status Switch Ingestion */}
+          {/* Public site visibility: hidden events can't be reached by voters at all. */}
+          <button
+            type="button"
+            onClick={handleToggleVisibility}
+            disabled={visibilityMutation.isPending}
+            aria-pressed={isPublic}
+            title={isPublic ? "Shown on the public site. Click to hide it." : "Hidden from the public site. Click to show it."}
+            className={`flex items-center gap-2 px-4 h-14 rounded-xl border text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-50 disabled:pointer-events-none ${isPublic ? 'border-sky-500/30 text-sky-400 bg-sky-950/10' : 'border-zinc-800 text-zinc-500 bg-zinc-900'}`}
+          >
+            {isPublic ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+            <span>{isPublic ? "Public" : "Hidden"}</span>
+          </button>
+
+          {/* Voting switch: off closes voting; the event stays public showing "Voting closed". */}
           <button
             type="button"
             onClick={handleToggleActive}
             disabled={activeStateMutation.isPending}
+            aria-pressed={isActive}
+            title={isActive ? "Voters can vote. Click to close voting." : "Voting is closed; the event still shows on the site. Click to open voting."}
             className={`flex items-center gap-2 px-4 h-14 rounded-xl border text-xs font-bold transition-all shadow-sm active:scale-95 disabled:opacity-50 disabled:pointer-events-none ${isActive ? 'border-emerald-500/30 text-emerald-400 bg-emerald-950/10' : 'border-zinc-800 text-zinc-500 bg-zinc-900'}`}
           >
             <span className={`w-2 h-2 rounded-full ${isActive ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-700'}`} />
-            <span>{isActive ? "Live Voting Open" : "Polling Streams Locked"}</span>
+            <span>{isActive ? "Voting open" : "Voting closed"}</span>
           </button>
         </div>
       </div>

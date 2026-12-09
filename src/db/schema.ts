@@ -87,7 +87,11 @@ export const events = pgTable('events', {
   // Platform's cut of the event's vote revenue, as a percentage (0-100),
   // set by a super admin. Organiser's share = gross - gross * pct / 100.
   platformFeePercent: numeric('platform_fee_percent', { precision: 5, scale: 2, mode: 'number' }).default(0).notNull(),
+  // Voting switch: true = voting open, false = voting closed. A closed event
+  // stays on the public site (showing "Voting closed") while isPublic is true.
   isActive: boolean('is_active').default(false).notNull(),
+  // Whether the event is listed and reachable on the public site at all.
+  isPublic: boolean('is_public').default(true).notNull(),
   // dinner (Event -> Categories -> Nominees), pageant or reality_show (Event ->
   // Nominees; one hidden default category holds them). See lib/event-types.ts.
   eventType: text('event_type').default('dinner').notNull(),
