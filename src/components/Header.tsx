@@ -204,7 +204,7 @@ export default function Header() {
             <div className="relative flex-1">
               <input
                 placeholder="Enter nominee code to vote"
-                className="w-full px-4 py-3 bg-slate-800/30 border border-slate-600/30 rounded-2xl text-white placeholder-slate-400 text-sm focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all backdrop-blur-sm disabled:opacity-50"
+                className="w-full px-4 !pr-11 py-3 bg-slate-800/30 border border-slate-600/30 rounded-2xl text-white placeholder-slate-400 text-sm focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/20 transition-all backdrop-blur-sm disabled:opacity-50"
                 type="text"
                 value={voteCode}
                 disabled={isCheckingCode}
