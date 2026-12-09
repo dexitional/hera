@@ -425,9 +425,9 @@ function Composer({ initial, history, onNew, onDraftChange, smsAvailable, emailA
               <Send className="h-4 w-4" /> Send campaign
             </button>
           ) : (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-900/50 bg-amber-950/20 px-3 py-2">
-              <span className="text-xs text-amber-100">
-                Send to {quote ? [channels.includes("sms") ? `${n(quote.sms)} phones` : null, channels.includes("email") ? `${n(quote.email)} emails` : null].filter(Boolean).join(" and ") : "everyone selected"}? This can't be undone.
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-purple-500/50 bg-purple-950/40 px-3 py-2" data-send-confirm>
+              <span className="text-xs font-semibold text-purple-200">
+                Send to {quote ? [channels.includes("sms") ? `${n(quote.sms)} phone${quote.sms === 1 ? "" : "s"}` : null, channels.includes("email") ? `${n(quote.email)} email${quote.email === 1 ? "" : "s"}` : null].filter(Boolean).join(" and ") : "everyone selected"}? This can't be undone.
               </span>
               <button type="button" onClick={() => setConfirming(false)} disabled={busy !== null} className={secondary}>Cancel</button>
               <button type="button" onClick={send} disabled={busy !== null} className={primary}>
@@ -873,8 +873,8 @@ function ResendPanel({ c, onClose }: { c: CampaignRow; onClose: () => void }) {
     return <p role="status" className="flex items-start gap-1.5 rounded-lg border border-emerald-900/50 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" /> {done}</p>;
   }
   return (
-    <div className="space-y-2.5 rounded-xl border border-amber-900/50 bg-amber-950/20 p-3" data-resend={c.name}>
-      <p className="text-xs text-amber-100">
+    <div className="space-y-2.5 rounded-xl border border-purple-500/50 bg-purple-950/40 p-3" data-resend={c.name}>
+      <p className="text-xs font-semibold text-purple-200">
         Send the same message to the same audience{Object.keys(c.portions ?? {}).length ? " and portion" : ""} again. Who it reaches is counted now: new people are included, anyone who opted out is not.
       </p>
       <label className="block space-y-1">
