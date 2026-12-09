@@ -1,8 +1,7 @@
 import { getActiveEventsFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronDown, Clock, LayoutGrid, Search, ArrowRight, CalendarDays, ImageIcon, Ticket } from "lucide-react";
-import moment from "moment";
+import { ChevronDown, LayoutGrid, Search, ArrowRight, CalendarDays, ImageIcon, Ticket } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CardGridSkeleton } from "#/components/ui/skeleton";
 import { usesCategories } from "#/lib/event-types";
@@ -31,7 +30,7 @@ export const Route = createFileRoute("/events/")({
 function getEventStatus(event: any, now: Date): "LIVE" | "UPCOMING" | "ENDED" {
   if (!event.isActive) return "ENDED";
   if (event.startAt && now < new Date(event.startAt)) return "UPCOMING";
-  if (event.endAt && now > new Date(event.endAt)) return "ENDED";
+  if (event.ended) return "ENDED";
   return "LIVE";
 }
 
@@ -140,7 +139,6 @@ function RouteComponent() {
             {filteredEvents.length > 0 ? (
               filteredEvents.map((event: any, index: number) => {
                 const status = getEventStatus(event, rightNow);
-                const daysLeft = event.endAt ? Math.max(moment(event.endAt).diff(moment(), "days"), 0) : null;
                 return (
                   <div
                     key={event.id}
@@ -167,7 +165,7 @@ function RouteComponent() {
                                 : "bg-slate-500 text-white"
                           }`}
                         >
-                          {!event.isActive ? "Voting closed" : status === "LIVE" ? "Ongoing" : status === "UPCOMING" ? "Upcoming" : "Ended"}
+                          {!event.isActive ? "Closed" : status === "LIVE" ? "Ongoing" : status === "UPCOMING" ? "Upcoming" : "Ended"}
                         </span>
                       </div>
                     </div>
@@ -188,12 +186,6 @@ function RouteComponent() {
                               : `${event.nomineesCount} ${event.nomineesCount === 1 ? "Contestant" : "Contestants"}`}
                           </span>
                         </span>
-                        {daysLeft !== null && (
-                          <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
-                            <Clock className="w-3.5 h-3.5 text-purple-400" />
-                            <span className="text-zinc-300">{daysLeft} days left</span>
-                          </span>
-                        )}
                       </div>
 
                       <Link

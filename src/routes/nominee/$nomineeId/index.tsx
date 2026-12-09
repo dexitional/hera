@@ -187,7 +187,7 @@ function RouteComponent() {
                         className="text-xl font-extrabold mb-2 group-hover:text-purple-200 transition-colors"
                         style={{ fontFamily: "Inter, sans-serif" }}
                       >
-                        {votingOpen ? 'Vote Now' : 'Voting closed'}
+                        {votingOpen ? 'Vote Now' : 'Vote closed'}
                       </h2>
                       <p className="text-sm text-zinc-300 mb-4">
                         {votingOpen ? 'Support' : 'Voting has closed for'} {nominee.name} in {nominee.category.isDefault ? nominee.event.title : nominee.category.name}

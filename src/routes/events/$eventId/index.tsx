@@ -2,7 +2,7 @@ import { ensurePublicData } from '#/lib/public-loader'
 import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, CalendarClock, Clock, Coins, FolderTree, Hash, RotateCcw, User, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, Coins, FolderTree, Hash, RotateCcw, User, Users } from "lucide-react";
 import NomineeGrid from "#/components/event/NomineeGrid";
 import { usesCategories } from "#/lib/event-types";
 import moment from "moment";
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/events/$eventId/")({
 function getEventStatus(event: any, now: Date): "LIVE" | "UPCOMING" | "ENDED" {
   if (!event.isActive) return "ENDED";
   if (event.startAt && now < new Date(event.startAt)) return "UPCOMING";
-  if (event.endAt && now > new Date(event.endAt)) return "ENDED";
+  if (event.ended) return "ENDED";
   return "LIVE";
 }
 
@@ -72,7 +72,7 @@ function RouteComponent() {
                     : "bg-slate-500 text-white"
               }`}
             >
-              {!event.isActive ? "Voting closed" : status === "LIVE" ? "Live" : status === "UPCOMING" ? "Upcoming" : "Past"}
+              {!event.isActive ? "Closed" : status === "LIVE" ? "Live" : status === "UPCOMING" ? "Upcoming" : "Past"}
             </span>
           </div>
 
@@ -111,12 +111,6 @@ function RouteComponent() {
               <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
                 <CalendarClock className="w-3.5 h-3.5 text-purple-400" />
                 <span className="text-zinc-300">Opens {moment(event.startAt).format("LLL")}</span>
-              </span>
-            )}
-            {event.endAt && (
-              <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
-                <Clock className="w-3.5 h-3.5 text-purple-400" />
-                <span className="text-zinc-300">Closes {moment(event.endAt).format("LLL")}</span>
               </span>
             )}
           </div>
