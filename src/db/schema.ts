@@ -223,7 +223,15 @@ export const eventTransactions = pgTable('event_transactions', {
   // revenue stop counting; these record when and why for the admin.
   refundedAt: timestamp('refunded_at'),
   refundReason: text('refund_reason'),
+  // Set when the money arrived but the votes weren't counted (voting had
+  // closed, or the amount didn't match): pay_status stays false and the row
+  // waits for an admin to count it or refund it. See lib/transaction-state.ts.
+  heldReason: text('held_reason'),
 }, (t) => ({
+  // A refunded or held payment is never counted (see lib/transaction-state.ts).
+  refundedNotPaid: check('event_transactions_refunded_not_paid', sql`not (${t.payStatus} and ${t.refundedAt} is not null)`),
+  heldNotPaid: check('event_transactions_held_not_paid', sql`not (${t.payStatus} and ${t.heldReason} is not null)`),
+  heldReasonValues: check('event_transactions_held_reason_values', sql`${t.heldReason} is null or ${t.heldReason} in ('event_closed', 'amount_mismatch')`),
   voterPhoneIdx: index('trans_voter_phone_idx').on(t.payPhone),
   contestantVotesIdx: index('event_contestant_idx').on(t.contestantId),
   // Enforces idempotency at the DB level: a given Paystack reference can only ever
@@ -487,6 +495,10 @@ export const campaigns = pgTable('campaigns', {
   name: text('name').notNull(),
   channels: jsonb('channels').$type<string[]>().default([]).notNull(), // sms | email
   audiences: jsonb('audiences').$type<string[]>().default([]).notNull(), // users | election_voters | event_voters | nominees
+  // Narrowing (empty = all): election voters only from these elections;
+  // event voters and nominees only from these events.
+  electionIds: jsonb('election_ids').$type<string[]>().default([]).notNull(),
+  eventIds: jsonb('event_ids').$type<string[]>().default([]).notNull(),
   smsMessage: text('sms_message'),
   emailSubject: text('email_subject'),
   emailBody: text('email_body'),
@@ -636,6 +648,8 @@ export const elections = pgTable('elections', {
 }, (t) => ({
   // Every voter-facing page resolves the election by tag.
   tagIdx: index('elections_tag_idx').on(t.tag),
+  // Allowed moves between these: lib/election-phase.ts (statusChangeProblem).
+  statusValues: check('elections_status_values', sql`${t.status} in ('staged', 'started', 'ended')`),
   adminIdx: index('elections_admin_id_idx').on(t.adminId),
 }));
 

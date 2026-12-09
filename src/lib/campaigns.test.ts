@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asAudiences, asChannels, campaignProblem, campaignSmsText, normalizeEmail, shortHost } from './campaigns'
+import { asAudiences, asChannels, asIds, campaignProblem, campaignSmsText, campaignTargets, MAX_CAMPAIGN_TARGETS, normalizeEmail, shortHost } from './campaigns'
 import { smsLength } from './bulk-sms'
 
 const draft = { name: 'Promo', channels: ['sms' as const], audiences: ['users' as const], smsMessage: 'Hi', emailSubject: '', emailBody: '' }
@@ -34,5 +34,23 @@ describe('campaign rules', () => {
     expect(normalizeEmail('not-an-email')).toBeNull()
     expect(shortHost('https://www.heravote.com/')).toBe('heravote.com')
     expect(shortHost('http://localhost:3200')).toBe('localhost:3200')
+  })
+
+  it('narrows only the audiences that can be narrowed', () => {
+    const a = '0190a1b2-0000-7000-8000-000000000001'
+    const b = '0190A1B2-0000-7000-8000-000000000002'
+    expect(asIds([a, a, b, 'x', null, "1' or 1=1"])).toEqual([a, b.toLowerCase()])
+    expect(asIds('nope')).toEqual([])
+    const raw = { electionIds: [a], eventIds: [b] }
+    expect(campaignTargets(['users'], raw)).toEqual({ electionIds: [], eventIds: [] })
+    expect(campaignTargets(['election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [] })
+    expect(campaignTargets(['nominees'], raw)).toEqual({ electionIds: [], eventIds: [b.toLowerCase()] })
+    expect(campaignTargets(['event_voters', 'election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [b.toLowerCase()] })
+  })
+
+  it('caps how many elections or events one campaign targets', () => {
+    const many = Array.from({ length: MAX_CAMPAIGN_TARGETS + 1 }, (_, i) => `0190a1b2-0000-7000-8000-${String(i).padStart(12, '0')}`)
+    expect(campaignProblem({ ...draft, audiences: ['election_voters'], electionIds: many }, 'h.com')).toMatch(/elections or fewer/)
+    expect(campaignProblem({ ...draft, audiences: ['nominees'], eventIds: many.slice(1) }, 'h.com')).toBeNull()
   })
 })

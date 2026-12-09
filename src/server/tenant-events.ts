@@ -1,6 +1,6 @@
 import { authMiddleware } from '#/middleware/authMiddleware';
 import { createServerFn } from '@tanstack/react-start';
-import { and, asc, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import XLSX from 'xlsx-js-style';
 import { db } from '../db';
 import { categories, contestants, events, eventTransactions, eventWithdrawals, nomineeAccess, user } from '../db/schema';
@@ -10,6 +10,7 @@ import { nomineeMediaFrom } from './nominee-media';
 import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
 import { allocateCodes } from '#/lib/contestant-codes';
 import { creditCardVote } from './paystack-credit';
+import { txEditProblem } from '#/lib/transaction-state';
 import { processImageUpload } from './image-upload';
 import { assertCategoryAccess, assertContestantAccess, assertEventAccess, eventOwnerScope, isSuperAdmin } from './access-control';
 import { computeRevenue } from './event-revenue';
@@ -951,6 +952,9 @@ export const deleteContestantFn = createServerFn({ method: 'POST' })
 // ==========================================
 
 /** The Vote Transactions Manager's filters, always limited to events the admin may see. */
+const TX_FILTERS = ['ALL', 'PAID', 'PENDING', 'HELD', 'REFUNDED'] as const;
+const asTxFilter = (v: unknown): (typeof TX_FILTERS)[number] => (TX_FILTERS as readonly unknown[]).includes(v) ? (v as (typeof TX_FILTERS)[number]) : 'ALL';
+
 function transactionFilter(admin: any, eventId: string, rawSearch: unknown, rawStatus: unknown) {
   const searchQuery = String(rawSearch ?? '').trim();
   const conditions: any[] = [eventOwnerScope(admin), eq(events.id, eventId)];
@@ -964,10 +968,15 @@ function transactionFilter(admin: any, eventId: string, rawSearch: unknown, rawS
       )
     );
   }
+  // Same states as lib/transaction-state.ts (txState).
   if (rawStatus === 'PAID') {
     conditions.push(eq(eventTransactions.payStatus, true));
   } else if (rawStatus === 'PENDING') {
-    conditions.push(eq(eventTransactions.payStatus, false));
+    conditions.push(eq(eventTransactions.payStatus, false), isNull(eventTransactions.refundedAt), isNull(eventTransactions.heldReason));
+  } else if (rawStatus === 'HELD') {
+    conditions.push(eq(eventTransactions.payStatus, false), isNull(eventTransactions.refundedAt), isNotNull(eventTransactions.heldReason));
+  } else if (rawStatus === 'REFUNDED') {
+    conditions.push(isNotNull(eventTransactions.refundedAt));
   }
   return and(...conditions);
 }
@@ -985,7 +994,7 @@ export const exportEventTransactionsFn = createServerFn({ method: 'POST' })
     const admin: any = context?.user;
     const eventId = data?.eventId;
     await assertEventAccess(admin, eventId);
-    const statusFilter = data?.statusFilter === 'PAID' || data?.statusFilter === 'PENDING' ? data.statusFilter : 'ALL';
+    const statusFilter = asTxFilter(data?.statusFilter);
     const searchQuery = String(data?.searchQuery ?? '').trim();
     const where = transactionFilter(admin, eventId, searchQuery, statusFilter);
 
@@ -1017,6 +1026,7 @@ export const exportEventTransactionsFn = createServerFn({ method: 'POST' })
         payAmount: eventTransactions.payAmount,
         payStatus: eventTransactions.payStatus,
         refundedAt: eventTransactions.refundedAt,
+        heldReason: eventTransactions.heldReason,
       })
       .from(eventTransactions)
       .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
@@ -1129,7 +1139,7 @@ export const updateEventTransactionFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }: any) => {
     const admin: any = context?.user;
     const [ownedTransaction] = await db
-      .select({ id: eventTransactions.id })
+      .select({ id: eventTransactions.id, payStatus: eventTransactions.payStatus, refundedAt: eventTransactions.refundedAt, heldReason: eventTransactions.heldReason })
       .from(eventTransactions)
       .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
       .innerJoin(categories, eq(contestants.categoryId, categories.id))
@@ -1142,6 +1152,8 @@ export const updateEventTransactionFn = createServerFn({ method: 'POST' })
     if (!ownedTransaction) {
       throw new Error("We couldn't find that transaction. It may have been removed, or you may not have access to it.");
     }
+    const problem = txEditProblem(ownedTransaction, !!data.payStatus);
+    if (problem) throw new Error(problem);
 
     return await db
       .update(eventTransactions)
@@ -1149,6 +1161,8 @@ export const updateEventTransactionFn = createServerFn({ method: 'POST' })
         contestantId: data.contestantId,
         payAmount: data.payAmount != null && data.payAmount !== '' ? Number(data.payAmount) : null,
         payStatus: !!data.payStatus,
+        // Counting a held payment settles it; leaving it unticked keeps why it was held.
+        ...(data.payStatus ? { heldReason: null } : {}),
         payRef: data.payRef || null,
         payPhone: data.payPhone,
         transRef: data.transRef || null,
@@ -1673,8 +1687,10 @@ export const verifyAndCastCardVoteFn = createServerFn({ method: 'POST' })
       case 'already_recorded':
         throw new Error('This payment has already been recorded.');
       case 'not_found':
-        throw new Error(result.reason);
-      case 'amount_mismatch':
-        throw new Error("The amount paid doesn't match the number of votes selected, so the votes weren't added. Please contact support with your payment reference.");
+        throw new Error(`The payment went through, but that nominee was removed, so the votes couldn't be added. Contact the organiser about a refund with reference ${result.reference}.`);
+      case 'held':
+        throw new Error(result.reason === 'event_closed'
+          ? `Your payment went through, but voting closed before it arrived, so the votes weren't counted. It's been recorded for the organiser; contact them about a refund with reference ${result.reference}.`
+          : `The amount paid doesn't match the votes selected, so they weren't counted. It's been recorded for the organiser; contact them with reference ${result.reference}.`);
     }
   });

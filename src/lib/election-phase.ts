@@ -18,6 +18,37 @@ export function electionPhase(e: Timed, now: Date = new Date()): ElectionPhase {
   return e.status === 'started' ? 'live' : 'waiting'
 }
 
+/** True while ballots can be cast: the one rule for web, ballots and USSD. */
+export const votingOpen = (e: Timed, now: Date = new Date()) => electionPhase(e, now) === 'live'
+
+// ---------------------------------------------------------------------------
+// The organiser's switch: staged (setting up) -> started (voting allowed in
+// the window) -> ended. The database only accepts these three values.
+// ---------------------------------------------------------------------------
+
+export const ELECTION_STATUSES = ['staged', 'started', 'ended'] as const
+export type ElectionStatus = (typeof ELECTION_STATUSES)[number]
+
+export const isElectionStatus = (v: unknown): v is ElectionStatus => (ELECTION_STATUSES as readonly unknown[]).includes(v)
+
+/**
+ * Why an election can't move from one status to another, or null when it can.
+ * Start, end, reopen and pause are all allowed. Only a finished election going
+ * back to setup is limited to super admins: in setup it can be reset, which
+ * erases every ballot, so its final result would no longer be safe.
+ */
+export function statusChangeProblem(from: string | null | undefined, to: unknown, opts: { isSuper?: boolean } = {}): string | null {
+  if (!isElectionStatus(to)) return 'Choose staged, started or ended.'
+  if (from === 'ended' && to === 'staged' && !opts.isSuper) {
+    return 'A finished election can’t go back to staged, because staged elections can be reset and that would erase the results. Choose Started to reopen it, or ask a super admin.'
+  }
+  return null
+}
+
+/** Why the ballots can't be reset right now, or null. Only while staged, so live or final results are never wiped. */
+export const resetProblem = (status: string | null | undefined): string | null =>
+  status === 'staged' ? null : 'Switch the election to staged before resetting it. Resetting erases every ballot, so it’s only allowed before voting starts.'
+
 /** Share of the voting window already gone, 0-1; null without both dates. */
 export function windowProgress(e: Timed, now: Date = new Date()): number | null {
   const start = time(e.startAt)

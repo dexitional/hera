@@ -34,6 +34,27 @@ export const asChannels = (v: unknown): CampaignChannel[] =>
 export const asAudiences = (v: unknown): CampaignAudience[] =>
   Array.isArray(v) ? CAMPAIGN_AUDIENCES.filter((a) => v.includes(a)) : []
 
+/** Most elections (or events) one campaign can be narrowed to. */
+export const MAX_CAMPAIGN_TARGETS = 200
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Distinct, well-formed ids (anything else dropped). */
+export const asIds = (v: unknown): string[] =>
+  Array.isArray(v) ? [...new Set(v.map((x) => String(x ?? '').trim().toLowerCase()).filter((x) => UUID.test(x)))] : []
+
+/** Which elections / events a campaign is narrowed to; an empty list means all. */
+export type CampaignTargets = { electionIds: string[]; eventIds: string[] }
+
+export const usesElections = (audiences: CampaignAudience[]) => audiences.includes('election_voters')
+export const usesEvents = (audiences: CampaignAudience[]) => audiences.includes('event_voters') || audiences.includes('nominees')
+
+/** The narrowing that applies to the chosen audiences (the rest is dropped). */
+export const campaignTargets = (audiences: CampaignAudience[], raw: any): CampaignTargets => ({
+  electionIds: usesElections(audiences) ? asIds(raw?.electionIds) : [],
+  eventIds: usesEvents(audiences) ? asIds(raw?.eventIds) : [],
+})
+
 /** Appended to every campaign SMS: where to opt out. */
 export const smsOptOutFooter = (siteHost: string) => `\nSTOP: ${siteHost}/stop`
 
@@ -56,6 +77,8 @@ export type CampaignDraft = {
   smsMessage: string
   emailSubject: string
   emailBody: string
+  electionIds?: string[]
+  eventIds?: string[]
 }
 
 /** The reason a campaign can't be sent as it is, or null. */
@@ -65,6 +88,8 @@ export function campaignProblem(d: CampaignDraft, siteHost: string): string | nu
   if (!d.audiences.length) return 'Choose who to send to.'
   const reachable = d.audiences.some((a) => AUDIENCE_CHANNELS[a].some((c) => d.channels.includes(c)))
   if (!reachable) return 'Those people can only be reached by SMS. Tick SMS too.'
+  if ((d.electionIds?.length ?? 0) > MAX_CAMPAIGN_TARGETS) return `Choose ${MAX_CAMPAIGN_TARGETS} elections or fewer (or all elections).`
+  if ((d.eventIds?.length ?? 0) > MAX_CAMPAIGN_TARGETS) return `Choose ${MAX_CAMPAIGN_TARGETS} events or fewer (or all events).`
   if (d.channels.includes('sms')) {
     if (!d.smsMessage.trim()) return 'Write the SMS message.'
     const pages = smsLength(campaignSmsText(d.smsMessage, siteHost)).segments

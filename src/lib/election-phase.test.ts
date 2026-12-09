@@ -43,3 +43,39 @@ describe('shortDuration', () => {
     expect(shortDuration(-5)).toBe('under a minute')
   })
 })
+
+describe('election status rules', () => {
+  it('only accepts the three statuses', async () => {
+    const { statusChangeProblem } = await import('./election-phase')
+    expect(statusChangeProblem('staged', 'live')).toMatch(/staged, started or ended/)
+    expect(statusChangeProblem('staged', undefined)).toMatch(/staged, started or ended/)
+  })
+
+  it('allows start, end, reopen and pause; a finished election goes back to staged only for super admins', async () => {
+    const { statusChangeProblem } = await import('./election-phase')
+    expect(statusChangeProblem('staged', 'started')).toBeNull()
+    expect(statusChangeProblem('started', 'ended')).toBeNull()
+    expect(statusChangeProblem('ended', 'started')).toBeNull()
+    expect(statusChangeProblem('started', 'staged')).toBeNull()
+    expect(statusChangeProblem('ended', 'ended')).toBeNull()
+    expect(statusChangeProblem('ended', 'staged')).toMatch(/erase the results/)
+    expect(statusChangeProblem('ended', 'staged', { isSuper: true })).toBeNull()
+  })
+
+  it('resets ballots only while staged', async () => {
+    const { resetProblem } = await import('./election-phase')
+    expect(resetProblem('staged')).toBeNull()
+    expect(resetProblem('started')).toMatch(/staged before resetting/)
+    expect(resetProblem('ended')).toMatch(/staged before resetting/)
+  })
+
+  it('votingOpen matches the login page phase', async () => {
+    const { votingOpen } = await import('./election-phase')
+    const now = new Date('2026-12-09T12:00:00Z')
+    expect(votingOpen({ status: 'started', startAt: '2026-12-09T08:00:00Z', endAt: '2026-12-09T18:00:00Z' }, now)).toBe(true)
+    expect(votingOpen({ status: 'started' }, now)).toBe(true) // no dates: open while started
+    expect(votingOpen({ status: 'staged', startAt: '2026-12-09T08:00:00Z' }, now)).toBe(false)
+    expect(votingOpen({ status: 'started', endAt: '2026-12-09T11:00:00Z' }, now)).toBe(false)
+    expect(votingOpen({ status: 'ended' }, now)).toBe(false)
+  })
+})

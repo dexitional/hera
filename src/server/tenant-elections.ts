@@ -2,6 +2,7 @@ import { authMiddleware } from '#/middleware/authMiddleware';
 import { addCountryCode, buildElectionVoteUrl, chunkArray, maskPhoneNumber, prepareVotersForBulkImport, stripCountryCode } from '#/lib/utils';
 import { createServerFn } from '@tanstack/react-start';
 import { and, asc, desc, eq, or, sql, ilike, count } from 'drizzle-orm';
+import { resetProblem, statusChangeProblem, votingOpen } from '#/lib/election-phase';
 import { db } from '../db';
 import { candidates, elections, electionVotes, positions, voters, user } from '../db/schema';
 import { processImageUpload } from './image-upload';
@@ -126,7 +127,8 @@ export const getActiveElectionsFn = createServerFn({ method: 'GET' }).middleware
         // Currently live elections (started, and inside their voting window) surface
         // first; everything else (staged/ended) falls back to newest-created first.
         .orderBy(
-          sql`case when ${elections.status} = 'started' and now() between ${elections.startAt} and ${elections.endAt} then 0 else 1 end`,
+          // Live first, by the same rule as lib/election-phase.ts (a missing date doesn't close the window).
+          sql`case when ${elections.status} = 'started' and (${elections.startAt} is null or ${elections.startAt} <= now()) and (${elections.endAt} is null or ${elections.endAt} >= now()) then 0 else 1 end`,
           desc(elections.createdAt)
         )
         .limit(pageSize)
@@ -186,7 +188,8 @@ export const createElectionFn = createServerFn({ method: 'POST' })
         showFeed: data.get("showFeed") as boolean || false,
         isActive: data.get("isActive") as boolean || true,
         description: data.get("description") as string,
-        status: data.get("status") as string || 'staged',
+        // A new election always starts in setup.
+        status: 'staged',
         startAt: new Date(data.get("startAt") as string),
         endAt: new Date(data.get("endAt") as string),
         placeholder: {
@@ -214,12 +217,16 @@ export const updateElectionFn = createServerFn({ method: 'POST' })
       ? eq<any>(elections.id, data.get("id"))
       : and(eq<any>(elections.id, data.get("id")), eq<any>(elections.adminId, admin.id));
     const [ownedElection] = await db
-      .select({ id: elections.id })
+      .select({ id: elections.id, status: elections.status })
       .from(elections)
       .where(ownershipFilter);
     if (!ownedElection) {
       throw new Error("We couldn't find that election. It may have been removed, or you may not have access to it.");
     }
+    // The form sends the status too; it follows the same rules as the switch.
+    const nextStatus = data.get("status") || ownedElection.status;
+    const statusProblem = statusChangeProblem(ownedElection.status, nextStatus, { isSuper: admin.role === 'super' });
+    if (statusProblem) throw new Error(statusProblem);
 
     try {
 
@@ -244,7 +251,7 @@ export const updateElectionFn = createServerFn({ method: 'POST' })
           showFeed: data.get("showFeed") as boolean,
           isActive: data.get("isActive") as boolean,
           description: data.get("description") as string,
-          status: data.get("status") as string,
+          status: nextStatus as string,
           startAt: new Date(data.get("startAt") as string),
           endAt: new Date(data.get("endAt") as string),
           placeholder: {
@@ -269,6 +276,19 @@ export const updateElectionStatusFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }: any) => {
     const admin: any = context?.user;
     const { electionId, status } = data;
+    const [current] = await db
+      .select({ status: elections.status })
+      .from(elections)
+      .where(
+        admin.role === 'super'
+          ? eq<any>(elections.id, electionId)
+          : and(eq<any>(elections.id, electionId), eq<any>(elections.adminId, admin.id))
+      );
+    if (!current) {
+      throw new Error("We couldn't find that election. It may have been removed, or you may not have access to it.");
+    }
+    const problem = statusChangeProblem(current.status, status, { isSuper: admin.role === 'super' });
+    if (problem) throw new Error(problem);
     const [updated] = await db
       .update(elections)
       .set({ status })
@@ -311,7 +331,7 @@ export const resetElectionFn = createServerFn({ method: 'POST' })
     const admin: any = context?.user;
 
     const [electionRecord] = await db
-      .select({ id: elections.id })
+      .select({ id: elections.id, status: elections.status })
       .from(elections)
       .where(
         admin.role === 'super'
@@ -322,6 +342,8 @@ export const resetElectionFn = createServerFn({ method: 'POST' })
     if (!electionRecord) {
       throw new Error(`Election instance [${electionId}] not found.`);
     }
+    const cannotReset = resetProblem(electionRecord.status);
+    if (cannotReset) throw new Error(cannotReset);
 
     return await db.transaction(async (tx: any) => {
       await tx.delete(electionVotes).where(eq(electionVotes.electionId, electionId));
@@ -2324,7 +2346,7 @@ export const inviteVotersFn = createServerFn({ method: 'POST' })
       if (!election) {
         return { success: false, message: "Election not found." };
       }
-      if (election.status !== 'started') {
+      if (!votingOpen(election)) {
         return { success: false, message: "Reminders can only be sent while the election is live." };
       }
       if (!election.endAt) {
@@ -2591,13 +2613,8 @@ export const castBallotServerFn = createServerFn({
           .from(elections)
           .where(eq<any>(elections.id, electionId));
 
-        const nowMs = Date.now();
-        if (
-          !electionState ||
-          electionState.status !== 'started' ||
-          (electionState.startAt && nowMs < electionState.startAt.getTime()) ||
-          (electionState.endAt && nowMs > electionState.endAt.getTime())
-        ) {
+        // Same rule as the login page and USSD (lib/election-phase.ts).
+        if (!electionState || !votingOpen(electionState)) {
           throw new Error("This election is not open for voting.");
         }
 

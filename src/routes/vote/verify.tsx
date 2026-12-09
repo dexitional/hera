@@ -122,6 +122,16 @@ function Outcome({ result: r, onRetry }: { result: VoteCheck; onRetry: () => voi
       </Notice>
     );
   }
+  if (r.status === "held") {
+    return (
+      <Notice tone="amber" icon={AlertTriangle} title="Payment received, votes not counted">
+        <p className="text-sm text-zinc-300">
+          We have your payment, but the votes weren't counted ({r.reason.toLowerCase()}). It's recorded for the organiser, who can count it or refund it. Contact them with this reference.
+        </p>
+        <Details r={r} />
+      </Notice>
+    );
+  }
   if (r.status === "not_paid") {
     const label = r.paystackStatus === "abandoned" ? "wasn't completed" : r.paystackStatus === "failed" ? "failed" : r.paystackStatus === "ongoing" || r.paystackStatus === "pending" || r.paystackStatus === "processing" ? "is still being processed" : `has status "${r.paystackStatus}"`;
     const pending = /ongoing|pending|processing|queued/.test(r.paystackStatus);

@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { votingOpen } from '#/lib/election-phase';
 import { authMiddleware } from '#/middleware/authMiddleware';
 import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
 import { db } from '../db';
@@ -124,9 +125,8 @@ export const getDashboardAnalyticsFn = createServerFn({ method: 'GET' })
       .slice(0, 5);
 
     // ---- elections
-    const now = Date.now();
-    const isLive = (e: (typeof scopedElections)[number]) =>
-      e.status === 'started' && (!e.startAt || e.startAt.getTime() <= now) && (!e.endAt || e.endAt.getTime() >= now);
+    const now = new Date();
+    const isLive = (e: (typeof scopedElections)[number]) => votingOpen(e, now);
     let registeredVoters = 0;
     let votedVoters = 0;
     for (const t of turnout.values()) {

@@ -76,10 +76,18 @@ export function htmlToText(html: string): string {
 // setup looks identical to a successful send. Callers that must never fail
 // their own flow because of a mail hiccup (e.g. better-auth's
 // sendVerificationEmail) are responsible for catching this.
-export async function sendEmail(params: { to: string; subject: string; html: string; headers?: Record<string, string> }): Promise<void> {
+export async function sendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+  headers?: Record<string, string>;
+  /** Overrides the default sender (e.g. campaigns send as marketing@). */
+  from?: { name: string; address: string };
+  replyTo?: string;
+}): Promise<void> {
   const mailer = getTransporter();
-  const fromName = process.env.SMTP_FROM_NAME || 'Heravote';
-  const fromAddress = process.env.GMAIL_FROM_ADDRESS?.trim() || process.env.GMAIL_USER!.trim();
+  const fromName = params.from?.name || process.env.SMTP_FROM_NAME || 'Heravote';
+  const fromAddress = params.from?.address || process.env.GMAIL_FROM_ADDRESS?.trim() || process.env.GMAIL_USER!.trim();
 
   try {
     await mailer.sendMail({
@@ -88,6 +96,7 @@ export async function sendEmail(params: { to: string; subject: string; html: str
       subject: params.subject,
       html: params.html,
       text: htmlToText(params.html),
+      ...(params.replyTo && { replyTo: params.replyTo }),
       ...(params.headers && { headers: params.headers }),
     });
   } catch (err: any) {
