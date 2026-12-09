@@ -84,10 +84,10 @@ export function AccountMenu({ user }: { user: SessionUser }) {
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={`Account menu for ${user.name || user.email}`}
-        className={`group [display:flex] h-[2.75rem] items-center gap-1.5 rounded-full border-2 border-purple-500 py-0 pl-[0.125rem] pr-2.5 transition-colors ${open ? 'bg-purple-900/40' : 'hover:bg-purple-900/30'}`}
+        className={`group [display:flex] h-[2.75rem] items-center gap-1.5 rounded-full border-2 border-purple-500 bg-purple-500 py-0 pl-[0.125rem] pr-2.5 transition-colors hover:border-purple-400 hover:bg-purple-400 ${open ? 'border-purple-400 bg-purple-400' : ''}`}
       >
         <Avatar user={user} />
-        <ChevronDown className={`h-4 w-4 text-purple-200 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`h-4 w-4 text-zinc-900 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} strokeWidth={2.5} />
       </button>
 
       {open && (

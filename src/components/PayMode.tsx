@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DialogContent } from './ui/dialog'
 import VotePayCard from './VotePayCard'
 import VoteUSSD from './VoteUSSD';
@@ -20,8 +20,25 @@ export default function PayMode() {
 
   const page: ModalPage = modal.page ?? 'card'
 
+  // Remember the button that opened the modal. Every nominee card's buttons
+  // are DialogTriggers of one shared Dialog, and Radix only keeps the last
+  // one registered, so on close it focused the last card on the page and
+  // scrolled down to it. Return focus to the real opener without scrolling.
+  const opener = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (modal.open && typeof document !== 'undefined') {
+      const active = document.activeElement
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null
+    }
+  }, [modal.open])
+
   return (
     <DialogContent
+      onCloseAutoFocus={(e) => {
+        e.preventDefault()
+        opener.current?.focus({ preventScroll: true })
+        opener.current = null
+      }}
       className={[
         'p-0 max-h-[90dvh] overflow-y-auto overscroll-contain',
         // Pages taller than the screen scroll by swipe, with no scrollbar on phones.
