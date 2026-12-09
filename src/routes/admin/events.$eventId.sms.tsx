@@ -296,7 +296,7 @@ function ViewNumbers({ group, onChange }: { group: Group; onChange: () => Promis
     <div className="space-y-2 border-t border-zinc-800/70 p-3">
       <span className="relative block">
         <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a number or name" className={`${field} pl-8 text-xs`} />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a number or name" className={`${field} !pl-8 text-xs`} />
       </span>
       {isLoading ? (
         <Loader2 className="mx-auto h-4 w-4 animate-spin text-zinc-500" />

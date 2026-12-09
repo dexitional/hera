@@ -199,7 +199,7 @@ function CreditByHand({ data, onChange }: { data: Data; onChange: () => Promise<
       <div className="space-y-4">
         <span className="relative block">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Organiser name or email, or nominee name or code" className={`${field} pl-8`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Organiser name or email, or nominee name or code" className={`${field} !pl-8`} />
           {isFetching && <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-zinc-500" />}
         </span>
         {debounced.length >= 2 && !holder && (
