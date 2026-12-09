@@ -1,8 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import moment from "moment";
+import { heldReasonText, txState } from "#/lib/transaction-state";
+
+const STATUS_FILTERS = ["ALL", "PAID", "PENDING", "HELD", "REFUNDED"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 import {
   Plus, Search, Edit2, Trash2,
-  CheckCircle, XCircle,
+  CheckCircle, XCircle, PauseCircle,
   ArrowLeft, User, PhoneCallIcon, Coins, Hash, FileSpreadsheet, Loader2, RotateCcw,
 } from "lucide-react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +22,7 @@ const transactionsQueryOptions = (params: {
   page: number;
   pageSize: number;
   searchQuery: string;
-  statusFilter: "ALL" | "PAID" | "PENDING";
+  statusFilter: StatusFilter;
 }) => ({
   queryKey: ['transactions-admin', params.eventId, params.page, params.pageSize, params.searchQuery, params.statusFilter],
   queryFn: () => getEventTransactionsFn({ data: params } as any),
@@ -42,7 +47,7 @@ function TransactionsDirectory() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "PAID" | "PENDING">("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [page, setPage] = useState(1);
   const [jumpToPageInput, setJumpToPageInput] = useState("");
 
@@ -71,6 +76,7 @@ function TransactionsDirectory() {
     createdAt: r.transaction?.createdAt,
     refundedAt: r.transaction?.refundedAt,
     refundReason: r.transaction?.refundReason,
+    heldReason: r.transaction?.heldReason,
     contestantName: r.contestant?.name,
     categoryName: r.category?.name,
   }));
@@ -169,12 +175,13 @@ function TransactionsDirectory() {
           <Search className="absolute left-3 top-2.5 w-3.5 h-3.5 text-zinc-500" />
         </div>
 
-        <div className="flex items-center gap-2 bg-[#0a192a]/50 p-1 border border-zinc-800 rounded-lg w-full sm:w-auto">
-          {(["ALL", "PAID", "PENDING"] as const).map((filter) => (
+        <div className="flex flex-wrap items-center gap-1 bg-[#0a192a]/50 p-1 border border-zinc-800 rounded-lg w-full sm:w-auto min-[40rem]:[flex-wrap:nowrap] min-[40rem]:[flex-shrink:0]">
+          {STATUS_FILTERS.map((filter) => (
             <button
               key={filter}
               onClick={() => setStatusFilter(filter)}
-              className={`flex-1 sm:flex-initial text-[11px] font-semibold px-3 py-1.5 rounded-md uppercase tracking-wider transition-all ${statusFilter === filter ? "bg-purple-600 text-white shadow-xs" : "text-zinc-400 hover:text-zinc-200"}`}
+              title={filter === "HELD" ? "Money received but votes not counted: count it or refund it" : undefined}
+              className={`flex-1 sm:flex-initial text-[11px] font-semibold px-2.5 py-1.5 rounded-md uppercase tracking-wider transition-all ${statusFilter === filter ? "bg-purple-600 text-white shadow-xs" : "text-zinc-400 hover:text-zinc-200"}`}
             >
               {filter}
             </button>
@@ -242,12 +249,16 @@ function TransactionsDirectory() {
                     </td>
 
                     <td className="px-6 py-4 align-middle text-center">
-                      <div className="inline-flex justify-center">
-                        {tx.refundedAt ? (
+                      <div className="inline-flex flex-col items-center gap-1">
+                        {txState(tx) === "refunded" ? (
                           <span title={tx.refundReason ?? "Refunded through Paystack"} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-300 bg-red-950/20 border border-red-900/30 px-2 py-0.5 rounded-full">
                             <RotateCcw className="w-3 h-3" /> Refunded
                           </span>
-                        ) : tx.payStatus ? (
+                        ) : txState(tx) === "held" ? (
+                          <span title={`${heldReasonText(tx.heldReason)}. Money received, votes not counted: edit to count it, or refund it in Paystack.`} className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-orange-300 bg-orange-950/20 border border-orange-900/40 px-2 py-0.5 rounded-full">
+                            <PauseCircle className="w-3 h-3" /> Held
+                          </span>
+                        ) : txState(tx) === "paid" ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-400 bg-emerald-950/20 border border-emerald-900/30 px-2 py-0.5 rounded-full">
                             <CheckCircle className="w-3 h-3" /> Paid
                           </span>
@@ -255,6 +266,11 @@ function TransactionsDirectory() {
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400 bg-amber-950/20 border border-amber-900/30 px-2 py-0.5 rounded-full">
                             <XCircle className="w-3 h-3" /> Pending
                           </span>
+                        )}
+                        {tx.createdAt && (
+                          <time dateTime={new Date(tx.createdAt).toISOString()} className="whitespace-nowrap text-[10px] font-mono text-zinc-500">
+                            {moment(tx.createdAt).format("D MMM YYYY, HH:mm")}
+                          </time>
                         )}
                       </div>
                     </td>

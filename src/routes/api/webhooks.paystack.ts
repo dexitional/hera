@@ -111,15 +111,31 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
               channel,
             });
 
-            if (result.status === 'not_found') {
-              console.error(
-                `Paystack webhook: nominee not found for charge.success (reference=${reference}, contestantId=${contestantId})`,
-              );
-            }
-            if (result.status === 'amount_mismatch') {
-              console.error(
-                `Paystack webhook: amount mismatch for charge.success (reference=${reference})`,
-              );
+            if (result.status === 'not_found' || result.status === 'held') {
+              // Money in, votes not counted. A held payment is in the event's
+              // transaction list for the organiser; a deleted nominee's isn't
+              // anywhere, so both raise an alert as well.
+              const why = result.status === 'held' ? result.reason : 'nominee_deleted';
+              console.error(`Paystack webhook: payment not counted (${why}) reference=${reference} contestantId=${contestantId}`);
+              const { SystemAlertEngine } = await import('../../server/alerts');
+              await SystemAlertEngine.dispatchCriticalAlert({
+                title: 'Vote payment received but not counted',
+                message: result.status === 'held'
+                  ? `Payment ${reference} is held (${why}). Count it or refund it from the event's transactions.`
+                  : `Payment ${reference} was for a nominee that no longer exists. Refund it in Paystack.`,
+                severity: 'WARNING',
+                metadata: { reference, contestantId, votes, amountKobo: amount, reason: why },
+              }).catch(() => {});
+              if (channel === 'USSD' && metadata.phone) {
+                try {
+                  await sendSms(
+                    metadata.phone,
+                    `Heravote: We received your payment (ref ${reference}) but voting had closed, so the votes were not counted. Keep this reference and contact the organiser about a refund.`,
+                  );
+                } catch (smsError: any) {
+                  console.error(`Paystack webhook: not-counted SMS failed (reference=${reference}):`, smsError?.message);
+                }
+              }
             }
 
             // The web checkout flow shows an on-screen success state already; the
@@ -138,7 +154,7 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
               }
             }
 
-            // credited / already_recorded / not_found / amount_mismatch are all
+            // credited / already_recorded / held / not_found are all
             // "we handled this, don't retry" outcomes from Paystack's perspective.
             return new Response('OK', { status: 200 });
           } catch (creditError) {

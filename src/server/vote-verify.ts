@@ -6,6 +6,7 @@ import { creditCardVote } from './paystack-credit'
 import { webVoterContact } from './paystack-payer'
 import { clientInfo, recordActivity } from './activity-log'
 import { fastRedis } from './redis-fast'
+import { heldReasonText, txState } from '#/lib/transaction-state'
 
 // "Verify my vote": a voter enters their payment reference. If the vote is
 // recorded we say so; if not, we ask Paystack about the payment and, when it
@@ -32,6 +33,8 @@ export type VoteCheck =
   | ({ status: 'recorded' } & VoteDetails)
   | ({ status: 'credited'; smsSentTo: string | null } & VoteDetails)
   | ({ status: 'refunded'; reason: string | null } & VoteDetails)
+  // Money received, votes not counted (voting had closed / wrong amount).
+  | ({ status: 'held'; reason: string } & VoteDetails)
   | { status: 'not_paid'; reference: string; paystackStatus: string }
   | { status: 'not_found'; reference: string }
   | { status: 'cannot_credit'; reference: string; reason: string }
@@ -66,6 +69,7 @@ async function recordedVote(reference: string) {
       payStatus: eventTransactions.payStatus,
       refundedAt: eventTransactions.refundedAt,
       refundReason: eventTransactions.refundReason,
+      heldReason: eventTransactions.heldReason,
       payPhone: eventTransactions.payPhone,
       createdAt: eventTransactions.createdAt,
       nominee: contestants.name,
@@ -93,6 +97,14 @@ const details = (r: NonNullable<Awaited<ReturnType<typeof recordedVote>>>): Vote
   phone: normalizePhone(r.payPhone) ? maskPhone(normalizePhone(r.payPhone)) : '',
 })
 
+/** What a recorded row means for the voter (see lib/transaction-state.ts). */
+function fromRow(r: NonNullable<Awaited<ReturnType<typeof recordedVote>>>): VoteCheck {
+  const state = txState(r)
+  if (state === 'refunded') return { status: 'refunded', reason: r.refundReason, ...details(r) }
+  if (state === 'held') return { status: 'held', reason: heldReasonText(r.heldReason), ...details(r) }
+  return { status: 'recorded', ...details(r) }
+}
+
 /** Paystack's record of a payment, by reference (or numeric transaction id), or null when Paystack has none. */
 async function paystackPayment(reference: string, secretKey: string): Promise<any | null> {
   const get = async (path: string) => {
@@ -112,10 +124,7 @@ async function paystackPayment(reference: string, secretKey: string): Promise<an
 /** `headers`: the voter's request, for the activity log's IP and device. */
 export async function verifyVoteByReference(reference: string, headers?: Headers | null): Promise<VoteCheck> {
   const existing = await recordedVote(reference)
-  if (existing) {
-    if (existing.refundedAt) return { status: 'refunded', reason: existing.refundReason, ...details(existing) }
-    return { status: 'recorded', ...details(existing) }
-  }
+  if (existing) return fromRow(existing)
 
   const secretKey = process.env.PAYSTACK_SECRET_KEY
   if (!secretKey || /^sk_test_0+$/.test(secretKey)) throw new Error("Payments aren't set up on this server, so we can't look this up right now.")
@@ -152,15 +161,12 @@ export async function verifyVoteByReference(reference: string, headers?: Headers
     channel,
   })
 
-  if (result.status === 'already_recorded') {
+  if (result.status === 'already_recorded' || result.status === 'held') {
     const row = await recordedVote(ref)
-    if (row) return { status: 'recorded', ...details(row) }
+    if (row) return fromRow(row)
   }
   if (result.status === 'not_found') {
-    return { status: 'cannot_credit', reference: ref, reason: 'The payment went through, but the nominee was removed or voting for the event has closed, so the vote couldn\'t be added. Contact the organiser or support with this reference about a refund.' }
-  }
-  if (result.status === 'amount_mismatch') {
-    return { status: 'cannot_credit', reference: ref, reason: "The amount paid doesn't match the price of those votes, so we couldn't add them automatically. Contact support with this reference." }
+    return { status: 'cannot_credit', reference: ref, reason: 'The payment went through, but the nominee was removed, so the vote couldn\'t be added. Contact the organiser or support with this reference about a refund.' }
   }
 
   const row = await recordedVote(ref)

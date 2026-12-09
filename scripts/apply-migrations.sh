@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the hand-run migrations 0027-0034 to a database that is not tracked by
+# Apply the hand-run migrations 0027-0036 to a database that is not tracked by
 # drizzle-kit (no rows in drizzle.__drizzle_migrations), skipping any that are
 # already in place. Each migration runs in its own transaction, so a failure
 # leaves that migration fully unapplied.
@@ -33,6 +33,8 @@ checks=(
   "0032_bulk_sms.sql|has_table sms_accounts"
   "0033_event_visibility.sql|has_column events is_public"
   "0034_campaigns.sql|has_table campaigns"
+  "0035_campaign_targets.sql|has_column campaigns event_ids"
+  "0036_transaction_and_election_states.sql|has_column event_transactions held_reason"
 )
 
 echo "database: $(q "select current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket')")"

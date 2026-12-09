@@ -2,15 +2,15 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Ban, CheckCircle2, FlaskConical, Loader2, Mail, Megaphone, MessageSquareText, Send, Users, XCircle,
+  AlertTriangle, Ban, CheckCircle2, Filter, FlaskConical, Loader2, Mail, Megaphone, MessageSquareText, Search, Send, Users, XCircle,
 } from "lucide-react";
 import moment from "moment";
 import {
-  cancelCampaignFn, getCampaignAudienceFn, getCampaignsFn, quoteCampaignFn, sendCampaignFn, sendCampaignTestFn,
+  cancelCampaignFn, getCampaignAudienceFn, getCampaignsFn, getCampaignTargetsFn, quoteCampaignFn, sendCampaignFn, sendCampaignTestFn,
 } from "#/server/campaigns";
 import {
-  AUDIENCE_CHANNELS, AUDIENCE_LABELS, CAMPAIGN_AUDIENCES, campaignProblem, campaignSmsText,
-  type CampaignAudience, type CampaignChannel,
+  AUDIENCE_CHANNELS, AUDIENCE_LABELS, CAMPAIGN_AUDIENCES, campaignProblem, campaignSmsText, MAX_CAMPAIGN_TARGETS,
+  usesElections, usesEvents, type CampaignAudience, type CampaignChannel,
 } from "#/lib/campaigns";
 import { MAX_SMS_SEGMENTS, smsLength } from "#/lib/bulk-sms";
 import { Card, EmptyState } from "#/components/admin/ui";
@@ -19,6 +19,7 @@ import { ManageDashboardSkeleton } from "#/components/ui/skeleton";
 
 const listQuery = () => queryOptions({ queryKey: ["campaigns"], queryFn: () => getCampaignsFn() });
 const audienceQuery = () => queryOptions({ queryKey: ["campaign-audience"], queryFn: () => getCampaignAudienceFn(), staleTime: 60_000 });
+const targetsQuery = () => queryOptions({ queryKey: ["campaign-targets"], queryFn: () => getCampaignTargetsFn(), staleTime: 60_000 });
 
 export const Route = createFileRoute("/admin/campaigns")({
   beforeLoad: ({ context }: any) => {
@@ -56,7 +57,7 @@ function CampaignsPage() {
         </div>
       </header>
 
-      <Composer smsAvailable={data.smsAvailable} emailAvailable={data.emailAvailable} siteHost={data.siteHost} />
+      <Composer smsAvailable={data.smsAvailable} emailAvailable={data.emailAvailable} siteHost={data.siteHost} sender={data.sender} />
       <History campaigns={data.campaigns} />
     </div>
   );
@@ -66,7 +67,7 @@ function CampaignsPage() {
 // Composer
 // ---------------------------------------------------------------------------
 
-function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: boolean; emailAvailable: boolean; siteHost: string }) {
+function Composer({ smsAvailable, emailAvailable, siteHost, sender }: { smsAvailable: boolean; emailAvailable: boolean; siteHost: string; sender: { name: string; address: string } }) {
   const queryClient = useQueryClient();
   const { user }: any = Route.useRouteContext();
   const { data: sizes } = useQuery(audienceQuery());
@@ -74,6 +75,14 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
   const [name, setName] = useState("");
   const [channels, setChannels] = useState<CampaignChannel[]>(smsAvailable ? ["sms"] : emailAvailable ? ["email"] : []);
   const [audiences, setAudiences] = useState<CampaignAudience[]>([]);
+  // Narrowing: "all" or only the chosen elections / events.
+  const [electionMode, setElectionMode] = useState<"all" | "some">("all");
+  const [electionIds, setElectionIds] = useState<string[]>([]);
+  const [eventMode, setEventMode] = useState<"all" | "some">("all");
+  const [eventIds, setEventIds] = useState<string[]>([]);
+  const byElection = usesElections(audiences);
+  const byEvent = usesEvents(audiences);
+  const { data: targets, isError: targetsFailed } = useQuery({ ...targetsQuery(), enabled: byElection || byEvent });
   const [smsMessage, setSmsMessage] = useState("");
   const [emailSubject, setEmailSubject] = useState("");
   const [emailBody, setEmailBody] = useState("");
@@ -84,22 +93,31 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const draft = { name, channels, audiences, smsMessage, emailSubject, emailBody };
-  const problem = campaignProblem(draft, siteHost);
+  const draft = {
+    name, channels, audiences, smsMessage, emailSubject, emailBody,
+    electionIds: byElection && electionMode === "some" ? electionIds : [],
+    eventIds: byEvent && eventMode === "some" ? eventIds : [],
+  };
+  const problem =
+    (byElection && electionMode === "some" && !electionIds.length ? "Choose at least one election, or send to voters of all elections." : null) ??
+    (byEvent && eventMode === "some" && !eventIds.length ? "Choose at least one event, or send to all events." : null) ??
+    campaignProblem(draft, siteHost);
   const smsText = campaignSmsText(smsMessage, siteHost);
   const smsLen = smsLength(smsText);
 
   // Exact reach after merging audiences (debounced).
-  const quoteKey = JSON.stringify([channels, audiences]);
+  const quoteKey = JSON.stringify([channels, audiences, draft.electionIds, draft.eventIds]);
   const [quote, setQuote] = useState<{ sms: number; email: number; optedOut: number } | null>(null);
   const [quoting, setQuoting] = useState(false);
   useEffect(() => {
     if (!channels.length || !audiences.length) { setQuote(null); return; }
+    // "Chosen" with nothing chosen yet: nothing to count.
+    if ((byElection && electionMode === "some" && !electionIds.length) || (byEvent && eventMode === "some" && !eventIds.length)) { setQuote(null); setQuoting(false); return; }
     let live = true;
     setQuoting(true);
     const t = setTimeout(async () => {
       try {
-        const q = await quoteCampaignFn({ data: { channels, audiences } } as any);
+        const q = await quoteCampaignFn({ data: { channels, audiences, electionIds: draft.electionIds, eventIds: draft.eventIds } } as any);
         if (live) setQuote(q);
       } catch { if (live) setQuote(null); }
       finally { if (live) setQuoting(false); }
@@ -112,7 +130,7 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
   const reach = quote ? quote.sms + quote.email : 0;
 
   const reset = () => {
-    setName(""); setAudiences([]); setSmsMessage(""); setEmailSubject(""); setEmailBody(""); setConfirming(false);
+    setName(""); setAudiences([]); setElectionMode("all"); setElectionIds([]); setEventMode("all"); setEventIds([]); setSmsMessage(""); setEmailSubject(""); setEmailBody(""); setConfirming(false);
   };
 
   const sendTest = async () => {
@@ -185,9 +203,29 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
               );
             })}
           </div>
+          {byElection && (
+            <TargetPicker
+              kind="election"
+              heading="Election voters from"
+              items={targets?.elections} failed={targetsFailed}
+              mode={electionMode} setMode={setElectionMode}
+              selected={electionIds} setSelected={setElectionIds}
+              note={audiences.includes("users") ? "Signed-up users still go to everyone with an account." : undefined}
+            />
+          )}
+          {byEvent && (
+            <TargetPicker
+              kind="event"
+              heading={audiences.includes("event_voters") && audiences.includes("nominees") ? "Event voters and nominees from" : audiences.includes("nominees") ? "Nominees from" : "Event voters from"}
+              items={targets?.events} failed={targetsFailed}
+              mode={eventMode} setMode={setEventMode}
+              selected={eventIds} setSelected={setEventIds}
+              note={audiences.includes("users") && !byElection ? "Signed-up users still go to everyone with an account." : undefined}
+            />
+          )}
           <p className="flex items-center gap-1.5 text-xs text-zinc-400">
             <Users className="h-3.5 w-3.5 text-purple-400" />
-            {!audiences.length || !channels.length ? "Choose channels and audiences to see the reach." : quoting && !quote ? "Counting…" : quote ? (
+            {!audiences.length || !channels.length ? "Choose channels and audiences to see the reach." : !quote && !quoting && problem?.startsWith("Choose at least one") ? "Choose who to narrow to, to see the reach." : quoting && !quote ? "Counting…" : quote ? (
               <span>
                 Reaches {channels.includes("sms") && <b className="text-white">{n(quote.sms)} phone{quote.sms === 1 ? "" : "s"}</b>}
                 {channels.includes("sms") && channels.includes("email") && " and "}
@@ -222,7 +260,7 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
             <span className={label}>{channels.includes("sms") ? "5." : "4."} Email</span>
             <input value={emailSubject} onChange={(e) => setEmailSubject(e.target.value)} maxLength={150} placeholder="Subject, e.g. Run your next election on Heravote" className={field} />
             <textarea value={emailBody} onChange={(e) => setEmailBody(e.target.value)} rows={8} placeholder={"Write the email. Leave a blank line between paragraphs; links like https://heravote.com become clickable."} className={`${field} resize-y leading-relaxed`} />
-            {(emailSubject.trim() || emailBody.trim()) && <EmailPreview subject={emailSubject} body={emailBody} />}
+            {(emailSubject.trim() || emailBody.trim()) && <EmailPreview subject={emailSubject} body={emailBody} sender={sender} />}
             <p className="flex items-start gap-1.5 text-[11px] text-zinc-500">
               <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0 text-amber-400" />
               Emails go out one every 2 seconds (about 1,800 an hour). The Gmail account sending them allows roughly 500 (personal) to 2,000 (Workspace) emails a day; anything over that fails and is shown as failed.
@@ -270,6 +308,92 @@ function Composer({ smsAvailable, emailAvailable, siteHost }: { smsAvailable: bo
   );
 }
 
+type Target = { id: string; title: string; date: string; count: number };
+
+/** "All elections" or only some: a searchable checklist. */
+function TargetPicker({ kind, heading, items, failed, mode, setMode, selected, setSelected, note }: {
+  kind: "election" | "event"; heading: string; items?: Target[]; failed?: boolean;
+  mode: "all" | "some"; setMode: (m: "all" | "some") => void;
+  selected: string[]; setSelected: (ids: string[] | ((ids: string[]) => string[])) => void;
+  note?: string;
+}) {
+  const [search, setSearch] = useState("");
+  const plural = kind === "election" ? "elections" : "events";
+  const unit = kind === "election" ? "voter" : "nominee";
+  const shown = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (items ?? []).filter((t) => !q || t.title.toLowerCase().includes(q));
+  }, [items, search]);
+  const full = selected.length >= MAX_CAMPAIGN_TARGETS;
+  const titleOf = (id: string) => items?.find((t) => t.id === id)?.title ?? "…";
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-zinc-800 bg-zinc-900/40 p-3" data-target-picker={kind}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-300"><Filter className="h-3.5 w-3.5 text-purple-400" /> {heading}</span>
+        <div role="radiogroup" aria-label={heading} className="inline-flex rounded-lg border border-zinc-700 bg-zinc-900 p-0.5 text-xs">
+          {(["all", "some"] as const).map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+              className={`rounded-md px-3 py-1 font-semibold transition-colors ${mode === m ? "bg-purple-600 text-white" : "text-zinc-400 hover:text-zinc-200"}`}>
+              {m === "all" ? `All ${plural}` : `Chosen ${plural}`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mode === "some" && (
+        <>
+          {selected.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {selected.map((id) => (
+                <button key={id} type="button" onClick={() => setSelected((l) => l.filter((x) => x !== id))} title="Remove"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-purple-500/15 px-2.5 py-0.5 text-[11px] text-purple-200 ring-1 ring-purple-400/30 hover:bg-purple-500/25">
+                  <span className="truncate">{titleOf(id)}</span> <XCircle className="h-3 w-3 shrink-0" />
+                </button>
+              ))}
+              <button type="button" onClick={() => setSelected([])} className="text-[11px] text-zinc-500 underline hover:text-zinc-300">Clear</button>
+            </div>
+          )}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${plural}`} aria-label={`Search ${plural}`} className={`${field} !pl-8`} />
+          </div>
+          <div className="max-h-56 overflow-y-auto rounded-lg border border-zinc-800">
+            {!items && failed ? (
+              <p className="px-3 py-3 text-xs text-rose-300">Couldn't load the {plural}. Reload the page to try again.</p>
+            ) : !items ? (
+              <p className="flex items-center gap-1.5 px-3 py-3 text-xs text-zinc-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading {plural}…</p>
+            ) : shown.length === 0 ? (
+              <p className="px-3 py-3 text-xs text-zinc-500">{items.length ? `No ${plural} match "${search}".` : `No ${plural} yet.`}</p>
+            ) : (
+              <ul className="divide-y divide-zinc-800/70">
+                {shown.map((t) => {
+                  const on = selected.includes(t.id);
+                  return (
+                    <li key={t.id}>
+                      <label className={`flex cursor-pointer items-center gap-3 px-3 py-2 ${on ? "bg-purple-500/10" : "hover:bg-zinc-800/40"} ${!on && full ? "cursor-not-allowed opacity-50" : ""}`}>
+                        <input type="checkbox" checked={on} disabled={!on && full}
+                          onChange={() => setSelected((l) => (l.includes(t.id) ? l.filter((x) => x !== t.id) : [...l, t.id]))}
+                          className="h-4 w-4 shrink-0 accent-purple-500" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm text-white">{t.title}</span>
+                          <span className="block text-[11px] text-zinc-500">{moment(t.date).format("D MMM YYYY")} · {n(t.count)} {unit}{t.count === 1 ? "" : "s"}</span>
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {full && <p className="text-[11px] text-amber-300">Up to {MAX_CAMPAIGN_TARGETS} {plural} per campaign.</p>}
+        </>
+      )}
+      {note && <p className="text-[11px] text-zinc-500">{note}</p>}
+    </div>
+  );
+}
+
 function ChannelOption({ icon: Icon, title, note, active, disabled, onClick }: { icon: any; title: string; note: string; active: boolean; disabled: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} disabled={disabled} aria-pressed={active}
@@ -284,11 +408,14 @@ function ChannelOption({ icon: Icon, title, note, active, disabled, onClick }: {
 }
 
 /** A light preview of the email (the real one uses the branded layout). */
-function EmailPreview({ subject, body }: { subject: string; body: string }) {
+function EmailPreview({ subject, body, sender }: { subject: string; body: string; sender: { name: string; address: string } }) {
   const paragraphs = useMemo(() => body.replace(/\r\n/g, "\n").trim().split(/\n{2,}/).filter(Boolean), [body]);
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-800">
-      <p className="bg-zinc-900 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Email preview</p>
+      <p className="flex flex-wrap items-center justify-between gap-2 bg-zinc-900 px-3 py-1.5 text-[10px] text-zinc-500">
+        <span className="font-bold uppercase tracking-wider">Email preview</span>
+        <span>From <span className="text-zinc-300">{sender.name} &lt;{sender.address}&gt;</span> · replies go to {sender.address}</span>
+      </p>
       <div className="bg-white px-5 py-4 text-zinc-900">
         <p className="text-lg font-bold text-[#6d28d9]">{subject || "Subject"}</p>
         {paragraphs.map((p, i) => <p key={i} className="mt-2.5 whitespace-pre-wrap text-sm leading-relaxed">{p}</p>)}
@@ -325,6 +452,8 @@ function History({ campaigns }: { campaigns: CampaignRow[] }) {
   );
 }
 
+const scopeText = (titles: string[]) => (titles.length <= 3 ? titles.join(", ") : `${titles.slice(0, 2).join(", ")} and ${titles.length - 2} more`);
+
 function CampaignItem({ c }: { c: CampaignRow }) {
   const queryClient = useQueryClient();
   const [stopping, setStopping] = useState(false);
@@ -352,6 +481,8 @@ function CampaignItem({ c }: { c: CampaignRow }) {
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-500">
             {moment(c.createdAt).format("D MMM YYYY, HH:mm")} · {(c.audiences as string[]).map((a) => AUDIENCE_LABELS[a as CampaignAudience]?.label ?? a).join(", ")}
+            {c.electionTitles.length > 0 && <> · Elections: <span className="text-zinc-300">{scopeText(c.electionTitles)}</span></>}
+            {c.eventTitles.length > 0 && <> · Events: <span className="text-zinc-300">{scopeText(c.eventTitles)}</span></>}
           </p>
         </div>
         {c.status === "sending" && (

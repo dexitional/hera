@@ -1,20 +1,20 @@
 import { createServerFn } from '@tanstack/react-start'
-import { desc, eq, sql } from 'drizzle-orm'
+import { desc, eq, inArray, sql } from 'drizzle-orm'
 import { authMiddleware } from '#/middleware/authMiddleware'
 import { arcjetMiddleware, arcjetVoterLookupMiddleware } from '#/middleware/arcjetMiddleware'
 import { db } from '../db'
-import { campaignRecipients, campaigns } from '../db/schema'
+import { campaignRecipients, campaigns, elections, events } from '../db/schema'
 import { assertSuperAdmin } from './access-control'
 import { normalizePhone, toSmsRecipient, maskPhone } from '#/lib/phone'
 import {
-  asAudiences, asChannels, campaignProblem, campaignSmsText, MAX_CAMPAIGN_RECIPIENTS, normalizeEmail, shortHost,
+  asAudiences, asChannels, campaignProblem, campaignSmsText, campaignTargets, MAX_CAMPAIGN_RECIPIENTS, normalizeEmail, shortHost,
 } from '#/lib/campaigns'
 import { smsLength } from '#/lib/bulk-sms'
 import { sendSmsMessage, smsAvailable } from './sms-gateway'
 import { campaignEmailHtml, sendEmail } from './email'
 import { audienceSizes, campaignAddresses } from './campaigns/audience'
 import { optOut, readOptOutToken } from './campaigns/opt-out'
-import { cancelCampaign, enqueueCampaign, settleStaleCampaigns, siteBaseUrl } from './jobs/campaigns'
+import { campaignSender, cancelCampaign, enqueueCampaign, settleStaleCampaigns, siteBaseUrl } from './jobs/campaigns'
 
 // Marketing campaigns: a super admin sends an SMS and/or email to signed-up
 // users, election voters, event voters and nominees. Everyone can opt out;
@@ -22,14 +22,30 @@ import { cancelCampaign, enqueueCampaign, settleStaleCampaigns, siteBaseUrl } fr
 
 const emailAvailable = () => Boolean(process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim())
 
-const draftFrom = (data: any) => ({
-  name: String(data?.name ?? '').trim().slice(0, 120),
-  channels: asChannels(data?.channels),
-  audiences: asAudiences(data?.audiences),
-  smsMessage: String(data?.smsMessage ?? ''),
-  emailSubject: String(data?.emailSubject ?? '').trim(),
-  emailBody: String(data?.emailBody ?? ''),
-})
+const draftFrom = (data: any) => {
+  const audiences = asAudiences(data?.audiences)
+  return {
+    name: String(data?.name ?? '').trim().slice(0, 120),
+    channels: asChannels(data?.channels),
+    audiences,
+    smsMessage: String(data?.smsMessage ?? ''),
+    emailSubject: String(data?.emailSubject ?? '').trim(),
+    emailBody: String(data?.emailBody ?? ''),
+    ...campaignTargets(audiences, data),
+  }
+}
+
+/** Titles of the given elections and events, by id. */
+async function targetTitles(electionIds: string[], eventIds: string[]): Promise<Map<string, string>> {
+  const titles = new Map<string, string>()
+  if (electionIds.length) {
+    for (const r of await db.select({ id: elections.id, title: elections.title }).from(elections).where(inArray(elections.id, electionIds))) titles.set(r.id, r.title)
+  }
+  if (eventIds.length) {
+    for (const r of await db.select({ id: events.id, title: events.title }).from(events).where(inArray(events.id, eventIds))) titles.set(r.id, r.title)
+  }
+  return titles
+}
 
 /** Recent campaigns with their progress, plus what the composer needs. */
 export const getCampaignsFn = createServerFn({ method: 'GET' })
@@ -40,20 +56,33 @@ export const getCampaignsFn = createServerFn({ method: 'GET' })
     const rows = await db
       .select({
         id: campaigns.id, name: campaigns.name, channels: campaigns.channels, audiences: campaigns.audiences,
+        electionIds: campaigns.electionIds, eventIds: campaigns.eventIds,
         smsMessage: campaigns.smsMessage, emailSubject: campaigns.emailSubject, status: campaigns.status,
         recipients: campaigns.recipients, sent: campaigns.sent, failed: campaigns.failed, skipped: campaigns.skipped,
         createdAt: campaigns.createdAt, completedAt: campaigns.completedAt,
-        smsCount: sql<number>`(select count(*)::int from ${campaignRecipients} r where r.campaign_id = ${campaigns.id} and r.channel = 'sms')`,
-        emailCount: sql<number>`(select count(*)::int from ${campaignRecipients} r where r.campaign_id = ${campaigns.id} and r.channel = 'email')`,
+        // Outer columns spelled out: Drizzle writes ${campaigns.id} as a bare
+        // "id", which inside the subquery would mean r.id.
+        smsCount: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = "campaigns"."id" and r.channel = 'sms')`,
+        emailCount: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = "campaigns"."id" and r.channel = 'email')`,
       })
       .from(campaigns)
       .orderBy(desc(campaigns.createdAt))
       .limit(50)
+    // Deleted elections / events keep their place as "(deleted)".
+    const titles = await targetTitles([...new Set(rows.flatMap((r) => r.electionIds))], [...new Set(rows.flatMap((r) => r.eventIds))])
+    const named = (ids: string[]) => ids.map((id) => titles.get(id) ?? '(deleted)')
     return {
-      campaigns: rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString(), completedAt: r.completedAt?.toISOString() ?? null })),
+      campaigns: rows.map((r) => ({
+        ...r,
+        electionTitles: named(r.electionIds),
+        eventTitles: named(r.eventIds),
+        createdAt: r.createdAt.toISOString(),
+        completedAt: r.completedAt?.toISOString() ?? null,
+      })),
       smsAvailable: smsAvailable(),
       emailAvailable: emailAvailable(),
       siteHost: shortHost(siteBaseUrl()),
+      sender: campaignSender(),
     }
   })
 
@@ -65,6 +94,34 @@ export const getCampaignAudienceFn = createServerFn({ method: 'GET' })
     return audienceSizes()
   })
 
+/** Elections and events a campaign can be narrowed to, newest first. */
+export const getCampaignTargetsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }: any) => {
+    assertSuperAdmin(context?.user)
+    const [electionRows, eventRows] = await Promise.all([
+      db
+        .select({
+          id: elections.id, title: elections.title, startAt: elections.startAt, createdAt: elections.createdAt,
+          voters: sql<number>`(select count(*)::int from voters v where v.election_id = "elections"."id")`,
+        })
+        .from(elections)
+        .orderBy(desc(elections.createdAt)),
+      db
+        .select({
+          id: events.id, title: events.title, startAt: events.startAt, createdAt: events.createdAt,
+          nominees: sql<number>`(select count(*)::int from contestants c join categories g on g.id = c.category_id where g.event_id = "events"."id")`,
+        })
+        .from(events)
+        .orderBy(desc(events.createdAt)),
+    ])
+    const when = (r: { startAt: Date | null; createdAt: Date }) => (r.startAt ?? r.createdAt).toISOString()
+    return {
+      elections: electionRows.map((r) => ({ id: r.id, title: r.title, date: when(r), count: r.voters })),
+      events: eventRows.map((r) => ({ id: r.id, title: r.title, date: when(r), count: r.nominees })),
+    }
+  })
+
 /** The exact recipient count for a selection (after merging audiences). */
 export const quoteCampaignFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
@@ -72,7 +129,7 @@ export const quoteCampaignFn = createServerFn({ method: 'POST' })
     assertSuperAdmin(context?.user)
     const channels = asChannels(data?.channels)
     const audiences = asAudiences(data?.audiences)
-    const a = await campaignAddresses(audiences, channels)
+    const a = await campaignAddresses(audiences, channels, campaignTargets(audiences, data))
     return { sms: a.sms.length, email: a.email.length, optedOut: a.optedOut }
   })
 
@@ -88,7 +145,7 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
     if (draft.channels.includes('sms') && !smsAvailable()) throw new Error("SMS isn't set up on this server yet.")
     if (draft.channels.includes('email') && !emailAvailable()) throw new Error("Email isn't set up on this server yet (GMAIL_USER / GMAIL_APP_PASSWORD).")
 
-    const addresses = await campaignAddresses(draft.audiences, draft.channels)
+    const addresses = await campaignAddresses(draft.audiences, draft.channels, draft)
     const total = addresses.sms.length + addresses.email.length
     if (total === 0) throw new Error('Nobody to send to: those audiences have no phones or emails on the chosen channels.')
     for (const c of draft.channels) {
@@ -104,6 +161,8 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
           name: draft.name,
           channels: draft.channels,
           audiences: draft.audiences,
+          electionIds: draft.electionIds,
+          eventIds: draft.eventIds,
           // Stored exactly as sent: plain text with the opt-out line.
           smsMessage: draft.channels.includes('sms') ? campaignSmsText(draft.smsMessage, host) : null,
           emailSubject: draft.channels.includes('email') ? draft.emailSubject : null,
@@ -135,6 +194,8 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
       sms: addresses.sms.length,
       email: addresses.email.length,
       smsPages: draft.channels.includes('sms') ? smsLength(campaignSmsText(draft.smsMessage, host)).segments : 0,
+      elections: draft.electionIds.length,
+      events: draft.eventIds.length,
     }
   })
 
@@ -162,6 +223,8 @@ export const sendCampaignTestFn = createServerFn({ method: 'POST' })
         to: email,
         subject: `[Test] ${draft.emailSubject}`,
         html: campaignEmailHtml({ subject: draft.emailSubject, body: draft.emailBody, unsubscribeUrl: `${siteBaseUrl()}/unsubscribe` }),
+        from: campaignSender(),
+        replyTo: campaignSender().address,
       })
       sent.push(email)
     }

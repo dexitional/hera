@@ -4,6 +4,7 @@ import { elections, voters } from '../../db/schema';
 import { addCountryCode, addZeroPrefix, stripCountryCode } from '../../lib/utils';
 import type { ElectionInviteState } from './session-store';
 import { revealToken } from '../voter-token';
+import { electionPhase } from '../../lib/election-phase';
 
 export type UssdStepResult = {
   message: string;
@@ -14,10 +15,12 @@ export type UssdStepResult = {
 // Reached via the main menu's option 2. Looks a voter up by username + the
 // phone number the USSD session itself is running on (no password/OTP step --
 // the phone number IS the credential here, matching how a voter would already
-// be registered), and returns their invite code if it exists and their election
-// is currently active and paid for. Username is only unique per-election (see
-// schema.ts), so a phone+username pair can in principle match more than one
-// election; we surface the first one that's active and paid.
+// be registered), and returns their invite code unless their election has
+// closed. "Closed" is the same rule the web login and ballot use
+// (lib/election-phase.ts); a code given out before voting opens says when it
+// does. Username is only unique per-election (see schema.ts), so a
+// phone+username pair can match more than one election; we use the first one
+// that hasn't closed and that they haven't voted in.
 export async function handleElectionInviteStep(params: {
   state: ElectionInviteState | null;
   latestInput: string;
@@ -63,32 +66,30 @@ export async function handleElectionInviteStep(params: {
     };
   }
 
-  const activePaid = matches.find((m) => m.election.isActive && m.election.billPaid);
-  if (!activePaid) {
+  const now = new Date();
+  const notClosed = matches.filter((m) => electionPhase(m.election, now) !== 'closed');
+  if (notClosed.length === 0) {
     return {
-      message: 'Your election is not currently active. Please contact your election administrator.',
+      message: 'Your election has ended. Please contact your election administrator.',
       continueSession: false,
     };
   }
 
-  const isClosed = matches.find((m:any) =>  new Date() > new Date(m?.election?.endAt));
-  if (isClosed) {
-    return {
-      message: 'Your election is currently ended. Please contact your election administrator.',
-      continueSession: false,
-    };
-  }
-
-  const isVoted = matches.find((m) => m.voter.hasVoted );
-  if (isVoted) {
+  const match = notClosed.find((m) => !m.voter.hasVoted);
+  if (!match) {
     return {
       message: 'Your vote is already registered. Please contact your election administrator.',
       continueSession: false,
     };
   }
 
+  const phase = electionPhase(match.election, now);
+  const opens = match.election.startAt
+    ? match.election.startAt.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Accra' })
+    : null;
+  const when = phase === 'upcoming' && opens ? ` Voting opens ${opens}.` : phase === 'waiting' ? ' Voting has not been opened yet.' : '';
   return {
-    message: `Your invite code for ${activePaid.election.title} is: ${revealToken(activePaid.voter)}`,
+    message: `Your invite code for ${match.election.title} is: ${revealToken(match.voter)}.${when}`,
     continueSession: false,
   };
 }

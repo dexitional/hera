@@ -29,6 +29,17 @@ export const CAMPAIGN_STALE_MS = 60 * 60 * 1000
 const queues: Partial<Record<Channel, Queue<CampaignJob>>> = {}
 const getQueue = (c: Channel) => (queues[c] ??= new Queue<CampaignJob>(QUEUES[c], { connection: connection() }))
 
+/**
+ * Who campaign emails come from: CAMPAIGN_FROM_ADDRESS (default
+ * marketing@heravote.com), with replies going back to the same address.
+ * Through Gmail SMTP the address must be added to the Gmail account under
+ * Settings > Accounts > "Send mail as", or Gmail swaps in the account's own.
+ */
+export const campaignSender = () => ({
+  name: process.env.CAMPAIGN_FROM_NAME?.trim() || 'Heravote',
+  address: process.env.CAMPAIGN_FROM_ADDRESS?.trim() || 'marketing@heravote.com',
+})
+
 export const siteBaseUrl = () => (process.env.BETTER_AUTH_URL || process.env.VITE_BASE_URL || 'https://www.heravote.com').replace(/\/+$/, '')
 
 /** Queues every pending recipient of a campaign. */
@@ -97,6 +108,8 @@ async function processRecipient(job: Job<CampaignJob>): Promise<void> {
         to: r.address,
         subject: c.emailSubject ?? '',
         html: campaignEmailHtml({ subject: c.emailSubject ?? '', body: c.emailBody ?? '', unsubscribeUrl: link }),
+        from: campaignSender(),
+        replyTo: campaignSender().address,
         // One-click unsubscribe from the mail app itself (Gmail / Yahoo bulk-sender rules).
         headers: {
           'List-Unsubscribe': `<${link.replace('/unsubscribe?', '/api/unsubscribe?')}>`,

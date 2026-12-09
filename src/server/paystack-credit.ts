@@ -1,6 +1,7 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { categories, contestants, events, eventTransactions } from '../db/schema';
+import type { HeldReason } from '#/lib/transaction-state';
 
 // Kept in its own module (not alongside tenant-events.ts's createServerFn exports)
 // so tenant-events.ts stays a uniform "every export is createServerFn" file --
@@ -30,8 +31,10 @@ export type CreditCardVoteParams = {
 export type CreditCardVoteResult =
   | { status: 'credited'; votes: number; amount: number; reference: string }
   | { status: 'already_recorded'; reference: string }
-  | { status: 'not_found'; reference: string; reason: string }
-  | { status: 'amount_mismatch'; reference: string };
+  // The money arrived but the votes weren't counted: recorded as a held
+  // payment for an admin to count or refund (see lib/transaction-state.ts).
+  | { status: 'held'; reason: HeldReason; reference: string }
+  | { status: 'not_found'; reference: string; reason: string };
 
 // Shared crediting logic used by both the client-triggered verify path
 // (verifyAndCastCardVoteFn, which independently re-checks with Paystack's verify
@@ -63,22 +66,25 @@ export async function creditCardVote(params: CreditCardVoteParams): Promise<Cred
     .from(contestants)
     .innerJoin(categories, eq(contestants.categoryId, categories.id))
     .innerJoin(events, eq(categories.eventId, events.id))
-    .where(and(eq<any>(contestants.id, contestantId), eq<any>(events.isActive, true)));
+    .where(eq<any>(contestants.id, contestantId));
 
+  // The nominee (or the whole event) was deleted: there's no row to attach
+  // the payment to, so it can only be reported.
   if (!row) {
-    return { status: 'not_found', reference, reason: 'Nominee not found or event is no longer active.' };
+    return { status: 'not_found', reference, reason: 'Nominee not found.' };
   }
 
   const unitPrice = row.event.unitPrice ?? 0;
+  const expectedAmount = unitPrice * Number(votes);
 
-  if (!skipAmountCheck) {
-    const expectedAmountKobo = Math.round(unitPrice * Number(votes) * 100);
-    if (amountKobo !== expectedAmountKobo) {
-      return { status: 'amount_mismatch', reference };
-    }
-  }
-
-  const payAmount = unitPrice * Number(votes);
+  // The money arrived either way. When the votes can't be counted (voting was
+  // switched off while the voter was paying, or the amount is wrong) the
+  // payment is still recorded, as held, so it shows in the transaction list
+  // for the organiser to count or refund instead of disappearing.
+  let held: HeldReason | null = null;
+  if (!row.event.isActive) held = 'event_closed';
+  else if (!skipAmountCheck && amountKobo !== Math.round(expectedAmount * 100)) held = 'amount_mismatch';
+  const payAmount = held && typeof amountKobo === 'number' ? amountKobo / 100 : expectedAmount;
 
   // Atomic idempotent insert: the unique index on pay_ref (partial, WHERE pay_ref
   // IS NOT NULL) means a second concurrent caller for the same reference conflicts
@@ -88,7 +94,8 @@ export async function creditCardVote(params: CreditCardVoteParams): Promise<Cred
     .values({
       contestantId,
       payAmount,
-      payStatus: true,
+      payStatus: !held,
+      heldReason: held,
       payRef: reference,
       payPhone: payPhone || 'unknown',
       transRef: transRef ?? null,
@@ -100,6 +107,9 @@ export async function creditCardVote(params: CreditCardVoteParams): Promise<Cred
 
   if (!inserted) {
     return { status: 'already_recorded', reference };
+  }
+  if (held) {
+    return { status: 'held', reason: held, reference };
   }
 
   return {

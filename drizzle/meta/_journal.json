@@ -246,6 +246,20 @@
       "when": 1796809780907,
       "tag": "0034_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796820840726,
+      "tag": "0035_campaign_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1796829810146,
+      "tag": "0036_transaction_and_election_states",
+      "breakpoints": true
     }
   ]
 }

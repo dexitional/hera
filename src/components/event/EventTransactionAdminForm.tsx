@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { heldReasonText } from "#/lib/transaction-state";
 import { FormCancelButton } from "#/components/admin/FormCancelButton";
 import { CheckCircle2, ChevronDown, Phone, Hash, ToggleLeft, Coins } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -300,13 +301,19 @@ export default function EventTransactionAdminForm({ data: { data, contestants, e
                               type="checkbox"
                               id="payStatus"
                               checked={!!formData?.payStatus}
+                              disabled={!!data?.refundedAt}
                               onChange={() => handleCheckboxChange("payStatus")}
-                              className="w-4 h-4 rounded text-purple-600 bg-[#0a192a]/50 border-zinc-700 focus:ring-purple-500 accent-purple-500 cursor-pointer"
+                              className="disabled:cursor-not-allowed disabled:opacity-50 w-4 h-4 rounded text-purple-600 bg-[#0a192a]/50 border-zinc-700 focus:ring-purple-500 accent-purple-500 cursor-pointer"
                             />
                             <label htmlFor="payStatus" className="ml-2 text-xs text-zinc-400 cursor-pointer select-none">
                               Payment confirmed — votes counted toward the live tally.
                             </label>
                           </div>
+                          {data?.refundedAt ? (
+                            <p className="order-2 col-span-12 text-[11px] text-red-300">Refunded through Paystack, so it can't be counted again.</p>
+                          ) : data?.heldReason && !data?.payStatus ? (
+                            <p className="order-2 col-span-12 text-[11px] text-orange-300">Held: {heldReasonText(data.heldReason).toLowerCase()}. The money was received but the votes aren't counted. Tick to count them, or refund the voter in Paystack.</p>
+                          ) : null}
                         </div>
                       </div>
 

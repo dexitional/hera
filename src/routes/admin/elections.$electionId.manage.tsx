@@ -19,8 +19,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import moment from "moment";
 import { ManageDashboardSkeleton } from "#/components/ui/skeleton";
 
-const ELECTION_STATUSES = ['staged', 'started', 'ended'] as const;
-type ElectionStatus = typeof ELECTION_STATUSES[number];
+import { ELECTION_STATUSES, statusChangeProblem, type ElectionStatus } from "#/lib/election-phase";
 
 // Mirrors the modes ElectionAdminForm writes to elections.authMode.
 const AUTH_MODE_LABELS: Record<string, string> = {
@@ -63,6 +62,8 @@ function ManageElectionConsole() {
 
   console.log(election)
   const [status, setStatus] = useState<ElectionStatus>(election.status);
+  const { user: currentUser }: any = Route.useRouteContext();
+  const isSuperAdmin = currentUser?.role === "super";
   const [isPublic, setIsPublic] = useState<boolean>(!!election.makePublic);
   // Computes active mathematical voter turnout percentage on runtime execution profiles
   const turnoutPercentage = election.counts.voters > 0
@@ -79,7 +80,10 @@ function ManageElectionConsole() {
     const previousStatus = status;
     setStatus(nextStatus);
     statusMutation.mutate({ data: { electionId, status: nextStatus } } as any, {
-      onError: () => setStatus(previousStatus),
+      onError: (error: any) => {
+        setStatus(previousStatus);
+        alert(error?.message || "Couldn't change the election status.");
+      },
       onSuccess: () => queryClient.invalidateQueries({ queryKey: ['election-overview', electionId] }),
     });
   };
@@ -255,7 +259,8 @@ function ManageElectionConsole() {
                         <button
                           key={s}
                           type="button"
-                          disabled={statusMutation.isPending}
+                          title={statusChangeProblem(status, s, { isSuper: isSuperAdmin }) ?? undefined}
+                          disabled={statusMutation.isPending || (s !== status && !!statusChangeProblem(status, s, { isSuper: isSuperAdmin }))}
                           onClick={() => handleStatusChange(s)}
                           className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-md transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none ${
                             status === s

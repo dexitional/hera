@@ -1,4 +1,5 @@
 import XLSX from 'xlsx-js-style';
+import { TX_STATE_LABEL, txState, type TxState } from '#/lib/transaction-state';
 
 // Builds the Vote Transactions Excel export. Kept free of database and
 // createServerFn code so it can be unit tested on its own.
@@ -17,11 +18,12 @@ export type ExportTransaction = {
   payStatus: boolean;
   /** Set when Paystack reported the payment refunded or charged back. */
   refundedAt?: Date | null;
+  heldReason?: string | null;
 };
 
 export type ExportMeta = {
   eventTitle: string;
-  statusFilter: 'ALL' | 'PAID' | 'PENDING';
+  statusFilter: 'ALL' | 'PAID' | 'PENDING' | 'HELD' | 'REFUNDED';
   searchQuery: string;
   exportedAt: Date;
 };
@@ -80,7 +82,7 @@ export function buildTransactionsWorkbook(rows: ExportTransaction[], meta: Expor
     headers.map((h) => text(h, HEADER_STYLE)),
     ...rows.map((t) => [
       num(excelDate(t.createdAt), DATE_FORMAT),
-      text(t.refundedAt ? 'Refunded' : t.payStatus ? 'Paid' : 'Pending'),
+      text(TX_STATE_LABEL[txState(t)]),
       text(t.categoryName),
       text(t.contestantName),
       text(t.contestantCode),
@@ -110,7 +112,7 @@ export function buildTransactionsWorkbook(rows: ExportTransaction[], meta: Expor
   }
   const categories = [...byCategory.entries()].sort((a, b) => b[1].amount - a[1].amount);
   const filterText = [
-    meta.statusFilter === 'ALL' ? 'All statuses' : meta.statusFilter === 'PAID' ? 'Paid only' : 'Pending only',
+    meta.statusFilter === 'ALL' ? 'All statuses' : `${TX_STATE_LABEL[meta.statusFilter.toLowerCase() as TxState]} only`,
     meta.searchQuery ? `search "${meta.searchQuery}"` : null,
   ].filter(Boolean).join(', ');
 
@@ -121,8 +123,9 @@ export function buildTransactionsWorkbook(rows: ExportTransaction[], meta: Expor
     [text('Filters', LABEL_STYLE), text(filterText)],
     [text('Transactions', LABEL_STYLE), num(rows.length, COUNT_FORMAT)],
     [text('Paid', LABEL_STYLE), num(paid.length, COUNT_FORMAT)],
-    [text('Pending', LABEL_STYLE), num(rows.filter((t) => !t.payStatus && !t.refundedAt).length, COUNT_FORMAT)],
-    [text('Refunded', LABEL_STYLE), num(rows.filter((t) => t.refundedAt).length, COUNT_FORMAT)],
+    [text('Pending', LABEL_STYLE), num(rows.filter((t) => txState(t) === 'pending').length, COUNT_FORMAT)],
+    [text('Held (received, not counted)', LABEL_STYLE), num(rows.filter((t) => txState(t) === 'held').length, COUNT_FORMAT)],
+    [text('Refunded', LABEL_STYLE), num(rows.filter((t) => txState(t) === 'refunded').length, COUNT_FORMAT)],
     [text('Paid votes', LABEL_STYLE), num(sum(paid, (t) => t.votes), COUNT_FORMAT)],
     [text('Paid amount', LABEL_STYLE), num(sum(paid, (t) => t.payAmount ?? 0), MONEY_FORMAT)],
     [],
