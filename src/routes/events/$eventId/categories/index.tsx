@@ -3,8 +3,7 @@ import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { usesCategories } from "#/lib/event-types";
-import { ArrowLeft, ArrowRight, Clock, Search, ThumbsUp, Users } from "lucide-react";
-import moment from "moment";
+import { ArrowLeft, ArrowRight, Search, ThumbsUp, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { PanelSkeleton } from "#/components/ui/skeleton";
 import VotingClosedNotice from "#/components/event/VotingClosedNotice";
@@ -12,7 +11,7 @@ import VotingClosedNotice from "#/components/event/VotingClosedNotice";
 function getEventStatus(event: any, now: Date): "LIVE" | "UPCOMING" | "ENDED" {
   if (!event.isActive) return "ENDED";
   if (event.startAt && now < new Date(event.startAt)) return "UPCOMING";
-  if (event.endAt && now > new Date(event.endAt)) return "ENDED";
+  if (event.ended) return "ENDED";
   return "LIVE";
 }
 
@@ -42,7 +41,6 @@ function RouteComponent() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const status = getEventStatus(event, new Date());
-  const daysLeft = event.endAt ? Math.max(moment(event.endAt).diff(moment(), "days"), 0) : null;
 
   const filteredCategories = (event.categories ?? []).filter((category: any) =>
     category.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -99,12 +97,6 @@ function RouteComponent() {
                   {event.categories.length} {event.categories.length === 1 ? "Category" : "Categories"}
                 </span>
               </div>
-              {daysLeft !== null && (
-                <div className="flex items-center gap-2 bg-slate-600/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
-                  <Clock className="w-4 h-4 text-purple-400" />
-                  <span className="text-xs sm:text-sm font-medium text-white">{daysLeft} days left</span>
-                </div>
-              )}
             </div>
 
             {isSearchOpen && (
@@ -140,7 +132,7 @@ function RouteComponent() {
                         status === "LIVE" ? "bg-green-500" : status === "UPCOMING" ? "bg-amber-500" : "bg-slate-500"
                       }`}
                     >
-                      {!event.isActive ? "Voting closed" : status === "LIVE" ? "Active" : status === "UPCOMING" ? "Upcoming" : "Ended"}
+                      {!event.isActive ? "Closed" : status === "LIVE" ? "Active" : status === "UPCOMING" ? "Upcoming" : "Ended"}
                     </span>
                   </div>
                   <div className="flex-1">

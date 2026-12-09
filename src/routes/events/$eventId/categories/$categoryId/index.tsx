@@ -3,8 +3,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import NomineeGrid from '#/components/event/NomineeGrid';
 import { getPublicCategoryFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { ArrowLeft, Clock, Users } from "lucide-react";
-import moment from "moment";
+import { ArrowLeft, Users } from "lucide-react";
 import { PanelSkeleton } from "#/components/ui/skeleton";
 import VotingClosedNotice from "#/components/event/VotingClosedNotice";
 
@@ -27,8 +26,6 @@ export const Route = createFileRoute(
 function RouteComponent() {
   const { eventId, categoryId } = Route.useParams();
   const { data: category }: any = useSuspenseQuery(categoryQueryOptions(categoryId));
-
-  const daysLeft = category.event.endAt ? Math.max(moment(category.event.endAt).diff(moment(), "days"), 0) : null;
 
   return (
     <div className="min-h-screen bg-[#0d1f36] text-white antialiased font-sans">
@@ -63,12 +60,6 @@ function RouteComponent() {
                     <Users className="w-4 h-4" />
                     {category.contestants.length} {category.contestants.length === 1 ? "Nominee" : "Nominees"}
                   </span>
-                  {daysLeft !== null && (
-                    <div className="flex items-center gap-2 bg-slate-600/20 px-3 py-1.5 rounded-full backdrop-blur-sm">
-                      <Clock className="w-4 h-4 text-purple-400" />
-                      <span className="text-sm font-medium text-white">{daysLeft} days left</span>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

@@ -34,7 +34,7 @@ export default function NomineeGrid({
   emptyText?: string
   /** Show the flyer / event logo behind each (uncropped) photo; off = photo fills the frame. */
   backdrop?: boolean
-  /** False when the organiser has closed voting: "Vote Now" becomes a greyed "Voting closed". */
+  /** False when the organiser has closed voting: "Vote Now" becomes a greyed "Vote closed". */
   votingOpen?: boolean
 }) {
   const modal = useModalPageState()

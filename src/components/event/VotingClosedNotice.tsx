@@ -15,7 +15,7 @@ export default function VotingClosedNotice({ className = '' }: { className?: str
   )
 }
 
-/** The greyed, disabled stand-in for a "Vote now" button. */
+/** The greyed, disabled "Vote closed" stand-in for a "Vote now" button. */
 export function VotingClosedButton({ className = '' }: { className?: string }) {
   return (
     <button
@@ -25,7 +25,7 @@ export function VotingClosedButton({ className = '' }: { className?: string }) {
       className={`flex items-center justify-center gap-2 rounded-lg border border-slate-600/40 bg-slate-700/40 px-4 py-3 text-sm font-bold text-slate-400 cursor-not-allowed ${className}`}
     >
       <Lock className="h-4 w-4" />
-      Voting closed
+      Vote closed
     </button>
   )
 }

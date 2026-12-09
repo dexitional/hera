@@ -26,6 +26,10 @@ const isUuid = (v: unknown) =>
 // EVENTS FUNCTIONS
 // ==========================================
 
+// Public pages never get an event's closing date (organisers keep voters in
+// suspense), only whether it has already passed.
+const hasEnded = (endAt: Date | null | undefined) => !!endAt && endAt.getTime() < Date.now();
+
 // Public, unauthenticated listing for the voter-facing events directory.
 export const getActiveEventsFn = createServerFn({ method: 'GET' })
   .middleware([arcjetMiddleware])
@@ -51,7 +55,8 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
       // Public events, with voting open or closed (isActive); hidden ones are left out.
       .where(eq<any>(events.isPublic, true))
       .groupBy(events.id)
-      .orderBy(desc(events.createdAt));
+      .orderBy(desc(events.createdAt))
+      .then((rows) => rows.map(({ endAt, ...row }) => ({ ...row, ended: hasEnded(endAt) })));
   });
 
 // Public, unauthenticated single-event overview for the voter-facing event landing page.
@@ -121,7 +126,7 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
       description: eventRecord.description,
       imageUrl: eventRecord.imageUrl,
       startAt: eventRecord.startAt,
-      endAt: eventRecord.endAt,
+      ended: hasEnded(eventRecord.endAt),
       unitPrice: eventRecord.unitPrice,
       isActive: eventRecord.isActive,
       categories: categoryRows,
@@ -162,7 +167,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
         title: row.event.title,
         imageUrl: row.event.imageUrl,
         startAt: row.event.startAt,
-        endAt: row.event.endAt,
+        ended: hasEnded(row.event.endAt),
         unitPrice: row.event.unitPrice,
         eventType: row.event.eventType,
         isActive: row.event.isActive,
@@ -210,7 +215,7 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
         title: row.event.title,
         imageUrl: row.event.imageUrl,
         startAt: row.event.startAt,
-        endAt: row.event.endAt,
+        ended: hasEnded(row.event.endAt),
         unitPrice: row.event.unitPrice,
         eventType: row.event.eventType,
         isActive: row.event.isActive,
