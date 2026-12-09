@@ -2,6 +2,7 @@ import { useSession } from "#/lib/auth-client";
 import { getPublicContestantFn } from "#/server/tenant-events";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, type KeyboardEvent } from "react";
+import { AccountMenu, AccountPanel } from "#/components/AccountMenu";
 
 export default function Header() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -192,14 +193,7 @@ export default function Header() {
             </Link>
           )}
 
-          {user && (
-            <Link
-              to={`/admin`}
-              className="px-5 py-1 rounded-full bg-[#E3F09B] text-black font-semibold text-xs hover:bg-purple-700 transition-colors"
-            >
-              Goto Dashboard
-            </Link>
-          )}
+          {user && <AccountMenu user={user} />}
         </div>
       </div>
 
@@ -357,13 +351,9 @@ export default function Header() {
               </a>
             )}
             {user && (
-              <Link
-                to="/admin"
-                className="block w-full text-center px-5 py-2 rounded-full bg-[#E3F09B] text-black font-semibold text-base hover:bg-purple-700 transition-colors"
-                onClick={() => setMobileNavOpen(false)}
-              >
-                Goto Dashboard
-              </Link>
+              <div className="pt-2">
+                <AccountPanel user={user} onNavigate={() => setMobileNavOpen(false)} />
+              </div>
             )}
             </div>
             </div>
