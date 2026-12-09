@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, count, eq, inArray, isNotNull, min, sql } from 'drizzle-orm'
 import { db } from '../../db'
 import {
   categories, contestants, eventTransactions, platformSettings, smsAccounts, smsBundles, smsContactGroups, smsContacts,
@@ -6,6 +6,7 @@ import {
 } from '../../db/schema'
 import { normalizePhone } from '#/lib/phone'
 import { AUTO_GROUP_NAMES, type ContactSource } from '#/lib/bulk-sms'
+import { takePortion, type AudiencePortion } from '#/lib/campaigns'
 
 // Bulk SMS server helpers: credit accounts and their ledger, contact groups
 // and the phones behind them, and the platform's payment instructions.
@@ -124,40 +125,75 @@ export function uniquePhones(raw: Iterable<string | null | undefined>): string[]
   return [...out]
 }
 
-/** Phones that paid for votes in the event. */
+/** Phones that paid for votes in the event, each once, by first payment (oldest first). */
 async function voterPhones(eventId: string): Promise<string[]> {
+  const first = min(eventTransactions.createdAt)
   const rows = await db
-    .selectDistinct({ phone: eventTransactions.payPhone })
+    .select({ phone: eventTransactions.payPhone, first })
     .from(eventTransactions)
     .innerJoin(contestants, eq(eventTransactions.contestantId, contestants.id))
     .innerJoin(categories, eq(contestants.categoryId, categories.id))
     .where(and(eq(categories.eventId, eventId), eq(eventTransactions.payStatus, true)))
+    .groupBy(eventTransactions.payPhone)
+    .orderBy(asc(first), asc(eventTransactions.payPhone))
   return uniquePhones(rows.map((r) => r.phone))
 }
 
-/** The event's nominees' own phones. */
+/** The event's nominees' own phones, oldest nominee first. */
 async function nomineePhones(eventId: string): Promise<string[]> {
   const rows = await db
     .select({ phone: contestants.phone })
     .from(contestants)
     .innerJoin(categories, eq(contestants.categoryId, categories.id))
     .where(and(eq(categories.eventId, eventId), isNotNull(contestants.phone)))
+    .orderBy(asc(contestants.createdAt), asc(contestants.id))
   return uniquePhones(rows.map((r) => r.phone))
 }
 
 type GroupRef = { id: string; source: string }
 
-/** Every phone in the groups, once each. */
-export async function phonesForGroups(eventId: string, groups: GroupRef[]): Promise<string[]> {
-  const all = new Set<string>()
+/**
+ * Each group's phones, oldest first (contacts by when they were added, event
+ * voters by first payment, nominees by when they were added), each once per
+ * group. The order makes a portion ("batch 2", "the second 10%") the same
+ * people every time.
+ */
+export async function phonesByGroup(eventId: string, groups: GroupRef[]): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {}
   const listIds = groups.filter((g) => g.source === 'list').map((g) => g.id)
   if (listIds.length) {
-    const rows = await db.select({ phone: smsContacts.phone }).from(smsContacts).where(inArray(smsContacts.groupId, listIds))
-    for (const r of rows) all.add(r.phone)
+    const rows = await db.select({ groupId: smsContacts.groupId, phone: smsContacts.phone }).from(smsContacts)
+      .where(inArray(smsContacts.groupId, listIds)).orderBy(asc(smsContacts.createdAt), asc(smsContacts.id))
+    const byGroup = new Map<string, string[]>()
+    for (const r of rows) byGroup.set(r.groupId, [...(byGroup.get(r.groupId) ?? []), r.phone])
+    for (const id of listIds) out[id] = uniquePhones(byGroup.get(id) ?? [])
   }
-  if (groups.some((g) => g.source === 'voters')) for (const p of await voterPhones(eventId)) all.add(p)
-  if (groups.some((g) => g.source === 'nominees')) for (const p of await nomineePhones(eventId)) all.add(p)
-  return [...all]
+  const [voters, nominees] = await Promise.all([
+    groups.some((g) => g.source === 'voters') ? voterPhones(eventId) : Promise.resolve([]),
+    groups.some((g) => g.source === 'nominees') ? nomineePhones(eventId) : Promise.resolve([]),
+  ])
+  for (const g of groups) {
+    if (g.source === 'voters') out[g.id] = voters
+    else if (g.source === 'nominees') out[g.id] = nominees
+  }
+  return out
+}
+
+/**
+ * Every phone the message goes to, once each: each group cut to its portion
+ * first (a group without one is sent whole). `people` is each group's size
+ * before the portion.
+ */
+export async function phonesForGroups(eventId: string, groups: GroupRef[], portions: Record<string, AudiencePortion> = {}): Promise<{ phones: string[]; people: Record<string, number> }> {
+  const byGroup = await phonesByGroup(eventId, groups)
+  const all = new Set<string>()
+  const people: Record<string, number> = {}
+  for (const g of groups) {
+    const list = byGroup[g.id] ?? []
+    people[g.id] = list.length
+    for (const p of takePortion(list, portions[g.id])) all.add(p)
+  }
+  return { phones: [...all], people }
 }
 
 /** How many phones each group has, by group id. */

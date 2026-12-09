@@ -171,9 +171,14 @@ const MAX_BATCHES = Math.ceil(MAX_CAMPAIGN_RECIPIENTS * 10 / BATCH_SIZE)
 
 /** Valid portions for the chosen audiences (anything else dropped). */
 export function asPortions(v: unknown, audiences: CampaignAudience[]): CampaignPortions {
-  const out: CampaignPortions = {}
+  return asPortionMap(v, audiences) as CampaignPortions
+}
+
+/** Valid portions for the given keys (audiences, or contact group ids); anything else dropped. */
+export function asPortionMap(v: unknown, keys: string[]): Record<string, AudiencePortion> {
+  const out: Record<string, AudiencePortion> = {}
   if (!v || typeof v !== 'object') return out
-  for (const a of audiences) {
+  for (const a of keys) {
     const p = (v as any)[a]
     if (!p || typeof p !== 'object') continue
     if (p.kind === 'batches' && Array.isArray(p.batches)) {

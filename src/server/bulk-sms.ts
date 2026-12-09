@@ -17,7 +17,7 @@ import { smsAvailable } from './sms-gateway'
 import {
   accountFor, activeBundles, balanceOf, changeBalance, ensureAutoGroups, groupSizes, loadSmsBilling, saveSmsBilling,
 } from './bulk-sms/core'
-import { pickGroups, quote, sendBroadcast } from './bulk-sms/send'
+import { groupPortions, pickGroups, quote, sendBroadcast } from './bulk-sms/send'
 import { settleStaleBroadcasts } from './jobs/bulk-sms'
 
 // Bulk SMS: the super admin sells bundles and credits accounts; organisers
@@ -31,6 +31,7 @@ const BROADCAST_COLUMNS = {
   id: smsBroadcasts.id,
   senderType: smsBroadcasts.senderType,
   groupNames: smsBroadcasts.groupNames,
+  portions: smsBroadcasts.portions,
   message: smsBroadcasts.message,
   segments: smsBroadcasts.segments,
   recipients: smsBroadcasts.recipients,
@@ -298,7 +299,7 @@ export const quoteEventSmsFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }: any) => {
     await assertEventAccess(context?.user, data?.eventId)
     const groups = await pickGroups(data.eventId, data?.groupIds, false)
-    const { phones: _phones, ...q } = await quote(data.eventId, groups, String(data?.message ?? ''))
+    const { phones: _phones, ...q } = await quote(data.eventId, groups, String(data?.message ?? ''), groupPortions(data?.portions, groups))
     return q
   })
 
@@ -307,7 +308,7 @@ export const sendEventSmsFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }: any) => {
     const { event, account } = await organiserContext(context?.user, data?.eventId)
     const groups = await pickGroups(event.id, data?.groupIds, false)
-    const sent = await sendBroadcast(event.id, { type: 'organiser', userId: context.user.id, accountId: account.id }, groups, String(data?.message ?? ''))
+    const sent = await sendBroadcast(event.id, { type: 'organiser', userId: context.user.id, accountId: account.id }, groups, String(data?.message ?? ''), groupPortions(data?.portions, groups))
     return { ...sent, eventTitle: event.title, groupNames: groups.map((g) => g.name) }
   })
 
@@ -375,7 +376,8 @@ export const cancelNomineeSmsRequestFn = createServerFn({ method: 'POST' })
 export const quoteNomineeSmsFn = createServerFn({ method: 'GET' }).handler(async ({ data }: any) => {
   const n = await requireNominee()
   const groups = await pickGroups(n.event.id, data?.groupIds, true)
-  const { phones: _phones, ...q } = await quote(n.event.id, groups, String(data?.message ?? ''))
+  // A nominee always gets a copy of their own message.
+  const { phones: _phones, ...q } = await quote(n.event.id, groups, String(data?.message ?? ''), groupPortions(data?.portions, groups), n.contestant.phone)
   return q
 })
 
@@ -385,11 +387,12 @@ export const sendNomineeSmsFn = createServerFn({ method: 'POST' })
     const n = await requireNominee()
     const groups = await pickGroups(n.event.id, data?.groupIds, true)
     const account = await accountFor({ contestantId: n.contestant.id })
-    const sent = await sendBroadcast(n.event.id, { type: 'nominee', contestantId: n.contestant.id, accountId: account.id }, groups, String(data?.message ?? ''))
+    // A nominee always gets a copy of their own message (counted and charged like any phone).
+    const sent = await sendBroadcast(n.event.id, { type: 'nominee', contestantId: n.contestant.id, accountId: account.id }, groups, String(data?.message ?? ''), groupPortions(data?.portions, groups), n.contestant.phone)
     await recordNomineeActivity(
       n,
       'nominee.sms_send',
-      inEvent(`Sent an SMS to ${sent.recipients.toLocaleString()} phone${sent.recipients === 1 ? '' : 's'} (${groups.map((g) => g.name).join(', ')}), using ${formatCredits(sent.credits)}`, n),
+      inEvent(`Sent an SMS to ${sent.recipients.toLocaleString()} phone${sent.recipients === 1 ? '' : 's'} (${groups.map((g) => g.name).join(', ')}${sent.portions ? `, part of ${sent.portions === 1 ? 'one group' : `${sent.portions} groups`}` : ''}), using ${formatCredits(sent.credits)}`, n),
       { broadcastId: sent.id, credits: sent.credits },
     )
     return sent
