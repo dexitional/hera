@@ -1,10 +1,11 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import moment from "moment";
 import {
   CheckCircle2, RotateCcw,
   Lock, Award, User, Fingerprint, AlertCircle, ShieldAlert, Home,
   ShieldCheck, ArrowLeft,
-  FingerprintIcon
+  FingerprintIcon, Clock
 } from "lucide-react";
 import { castBallotServerFn } from "#/server/tenant-elections";
 
@@ -149,6 +150,11 @@ export default function LiveBallotSimulation({ user, data: ballotPositions }: an
               <p className="text-[10px] font-mono text-zinc-500 mt-0.5">
                 Voter Name: {voter?.name} 
               </p>
+              {voter?.electionEnd && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-purple-300" data-closes>
+                  <Clock className="w-3 h-3" /> Voting closes {moment.utc(voter.electionEnd).format("D MMM YYYY, HH:mm [GMT]")}
+                </p>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">

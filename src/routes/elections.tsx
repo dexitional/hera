@@ -169,11 +169,11 @@ function ElectionCard({ election: e, now, index }: { election: PublicElection; n
   const heading = e.tag?.replaceAll("-", " ");
 
   const timing =
-    phase === "live" ? (end ? { icon: Hourglass, text: <>Closes in <b className="text-white">{shortDuration(end.getTime() - now.getTime())}</b></> } : { icon: Hourglass, text: <>Voting is open</> })
-    : phase === "upcoming" && start ? { icon: CalendarClock, text: <>Opens in <b className="text-white">{shortDuration(start.getTime() - now.getTime())}</b></> }
+    phase === "live" ? (end ? { icon: Hourglass, text: <>Closes in <b className="text-white">{shortDuration(end.getTime() - now.getTime())}</b> · {moment.utc(end).format("HH:mm [GMT]")}</> } : { icon: Hourglass, text: <>Voting is open</> })
+    : phase === "upcoming" && start ? { icon: CalendarClock, text: <>Opens in <b className="text-white">{shortDuration(start.getTime() - now.getTime())}</b> · {moment.utc(start).format("D MMM, HH:mm [GMT]")}</> }
     : phase === "waiting" ? { icon: CalendarClock, text: <>Waiting for the organiser to open voting</> }
     : phase === "suspended" ? { icon: CalendarClock, text: <>Voting is on hold</> }
-    : { icon: CalendarX2, text: <>Closed{end && end < now ? <> {moment.utc(end).format("D MMM YYYY")}</> : null}</> };
+    : { icon: CalendarX2, text: <>Closed{end && end < now ? <> {moment.utc(end).format("D MMM YYYY, HH:mm [GMT]")}</> : null}</> };
 
   return (
     <Link

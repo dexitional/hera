@@ -163,11 +163,11 @@ export default function AuthElection({ data }: any) {
   });
 
   const countdown =
-    phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())}`
-    : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
+    phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())} · ${moment.utc(end).format('HH:mm [GMT]')}`
+    : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())} · ${moment.utc(start).format('HH:mm [GMT]')}`
     : phase === 'waiting' ? 'Waiting for the organiser to open voting'
     : phase === 'suspended' ? 'Voting is on hold'
-    : phase === 'closed' && end ? `Closed ${moment.utc(end).format('D MMM YYYY')}`
+    : phase === 'closed' && end ? `Closed ${moment.utc(end).format('D MMM YYYY, HH:mm [GMT]')}`
     : null;
 
   const unavailableNote =
