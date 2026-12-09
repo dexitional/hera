@@ -42,10 +42,10 @@ describe('campaign rules', () => {
     expect(asIds([a, a, b, 'x', null, "1' or 1=1"])).toEqual([a, b.toLowerCase()])
     expect(asIds('nope')).toEqual([])
     const raw = { electionIds: [a], eventIds: [b] }
-    expect(campaignTargets(['users'], raw)).toEqual({ electionIds: [], eventIds: [] })
-    expect(campaignTargets(['election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [] })
-    expect(campaignTargets(['nominees'], raw)).toEqual({ electionIds: [], eventIds: [b.toLowerCase()] })
-    expect(campaignTargets(['event_voters', 'election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [b.toLowerCase()] })
+    expect(campaignTargets(['users'], raw)).toEqual({ electionIds: [], eventIds: [], contactGroupIds: [] })
+    expect(campaignTargets(['election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [], contactGroupIds: [] })
+    expect(campaignTargets(['nominees'], raw)).toEqual({ electionIds: [], eventIds: [b.toLowerCase()], contactGroupIds: [] })
+    expect(campaignTargets(['event_voters', 'election_voters'], raw)).toEqual({ electionIds: [a], eventIds: [b.toLowerCase()], contactGroupIds: [] })
   })
 
   it('caps how many elections or events one campaign targets', () => {

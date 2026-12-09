@@ -162,11 +162,21 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
     action: 'campaign.send', category: 'settings', target: 'platform',
     text: ({ result }) => {
       const parts = [result?.sms ? plural(result.sms, 'phone') : null, result?.email ? plural(result.email, 'email') : null].filter(Boolean)
-      const scope = [result?.elections ? plural(result.elections, 'election') : null, result?.events ? plural(result.events, 'event') : null].filter(Boolean)
+      const scope = [result?.elections ? plural(result.elections, 'election') : null, result?.events ? plural(result.events, 'event') : null, result?.contactGroups ? plural(result.contactGroups, 'contact group') : null, result?.portions ? `part of ${plural(result.portions, 'audience')}` : null].filter(Boolean)
       return `Started the campaign "${result?.name ?? ''}" to ${parts.join(' and ') || 'nobody'}${scope.length ? ` (narrowed to ${scope.join(' and ')})` : ''}`
     },
-    meta: (_d, r) => ({ campaignId: r?.id, sms: r?.sms, email: r?.email, smsPages: r?.smsPages, elections: r?.elections, events: r?.events }),
+    meta: (_d, r) => ({ campaignId: r?.id, sms: r?.sms, email: r?.email, smsPages: r?.smsPages, elections: r?.elections, events: r?.events, contactGroups: r?.contactGroups }),
   },
+  importContactsFn: {
+    action: 'campaign.contacts_import', category: 'settings', target: 'platform',
+    text: ({ result }) => `${result?.created ? 'Created the contact group' : 'Added to the contact group'} "${result?.groupName ?? ''}": ${plural(result?.added, 'contact')}`,
+    meta: (_d, r) => ({ groupId: r?.groupId, added: r?.added, alreadyInGroup: r?.alreadyInGroup, duplicates: r?.duplicates, invalid: r?.invalid }),
+  },
+  renameContactGroupFn: { action: 'campaign.contacts_rename', category: 'settings', target: 'platform', text: ({ result }) => `Renamed a contact group to "${result?.groupName ?? ''}"`, meta: (_d, r) => ({ groupId: r?.groupId }) },
+  deleteContactGroupFn: { action: 'campaign.contacts_delete', category: 'settings', target: 'platform', text: ({ result }) => `Deleted the contact group "${result?.groupName ?? ''}" (${plural(result?.contacts, 'contact')})`, meta: (_d, r) => ({ groupId: r?.groupId }) },
+  removeGroupContactFn: { action: 'campaign.contacts_remove', category: 'settings', target: 'platform', text: ({ result }) => `Removed a contact from the contact group "${result?.groupName ?? ''}"`, meta: (_d, r) => ({ groupId: r?.groupId }) },
+  saveCampaignDraftFn: { action: 'campaign.draft_save', category: 'settings', target: 'platform', text: ({ result }) => `${result?.created ? 'Saved' : 'Updated'} the campaign draft "${result?.name ?? ''}"`, meta: (_d, r) => ({ campaignId: r?.id }) },
+  deleteCampaignDraftFn: { action: 'campaign.draft_delete', category: 'settings', target: 'platform', text: ({ result }) => `Deleted the campaign draft "${result?.name ?? ''}"`, meta: (_d, r) => ({ campaignId: r?.id }) },
   cancelCampaignFn: { action: 'campaign.cancel', category: 'settings', target: 'platform', text: () => 'Stopped a campaign', meta: (_d, r) => ({ campaignId: r?.campaignId }) },
   sendCampaignTestFn: { action: 'campaign.test', category: 'settings', target: 'platform', text: ({ result }) => `Sent a test campaign to ${(result?.sentTo ?? []).join(' and ')}` },
 

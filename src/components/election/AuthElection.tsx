@@ -1,6 +1,6 @@
 import { generateTokenCode } from '#/lib/utils';
 import { useAuthStore } from '#/lib/voterStore';
-import { electionPhase, shortDuration, windowProgress, type ElectionPhase } from '#/lib/election-phase';
+import { electionPhase, shortDuration, SUSPENDED_MESSAGE, windowProgress, type ElectionPhase } from '#/lib/election-phase';
 import { useNow } from '#/lib/use-now';
 import { fetchGoogleProfileFromServer, verifyVoterFn, verifyVoterOtpFn } from '#/server/tenant-elections';
 import { useGoogleLogin } from '@react-oauth/google';
@@ -19,6 +19,7 @@ const PHASE_LOOK: Record<ElectionPhase, { label: string; chip: string; dot: stri
   live: { label: 'Voting is open', chip: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/30', dot: 'bg-emerald-400' },
   upcoming: { label: 'Opens soon', chip: 'bg-amber-500/15 text-amber-300 ring-amber-400/30', dot: 'bg-amber-400' },
   waiting: { label: 'Waiting to open', chip: 'bg-sky-500/15 text-sky-300 ring-sky-400/30', dot: 'bg-sky-400' },
+  suspended: { label: 'Voting suspended', chip: 'bg-rose-500/15 text-rose-300 ring-rose-400/30', dot: 'bg-rose-400' },
   closed: { label: 'Voting has closed', chip: 'bg-slate-500/20 text-slate-300 ring-slate-400/30', dot: 'bg-slate-400' },
 };
 
@@ -76,12 +77,15 @@ export default function AuthElection({ data }: any) {
       electionStatus: dt?.elections?.status,
       electionStart: dt?.elections?.startAt,
       electionEnd: dt?.elections?.endAt,
+      electionActive: dt?.elections?.isActive,
       electionAutoStart: dt?.elections?.autoStop,
       electionImageUrl: dt?.elections?.imageUrl,
     };
     if (user.electionId != data.id) return fail('You are not on the voters register for this election.');
     if (user.hasVoted) return fail('A ballot has already been cast with these details.');
-    if (electionPhase({ status: user.electionStatus, startAt: user.electionStart, endAt: user.electionEnd }, new Date()) !== 'live') {
+    const signInPhase = electionPhase({ status: user.electionStatus, startAt: user.electionStart, endAt: user.electionEnd, isActive: user.electionActive }, new Date());
+    if (signInPhase === 'suspended') return fail(SUSPENDED_MESSAGE);
+    if (signInPhase !== 'live') {
       return fail('Voting is not open for this election right now.');
     }
     useAuthStore.getState().login(user, generateTokenCode());
@@ -162,12 +166,14 @@ export default function AuthElection({ data }: any) {
     phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())}`
     : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
     : phase === 'waiting' ? 'Waiting for the organiser to open voting'
+    : phase === 'suspended' ? 'Voting is on hold'
     : phase === 'closed' && end ? `Closed ${moment(end).format('D MMM YYYY')}`
     : null;
 
   const unavailableNote =
     phase === 'upcoming' && start ? `Voting opens ${moment(start).format('dddd D MMM [at] HH:mm')}. Come back then to sign in.`
     : phase === 'waiting' ? 'The voting window has started, but the organiser has not opened the election yet. Please check back shortly.'
+    : phase === 'suspended' ? SUSPENDED_MESSAGE
     : phase === 'closed' ? 'Election has closed. Thanks to everyone who voted.'
     : null;
 

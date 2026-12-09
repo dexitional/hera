@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the hand-run migrations 0027-0036 to a database that is not tracked by
+# Apply the hand-run migrations 0027-0039 to a database that is not tracked by
 # drizzle-kit (no rows in drizzle.__drizzle_migrations), skipping any that are
 # already in place. Each migration runs in its own transaction, so a failure
 # leaves that migration fully unapplied.
@@ -22,6 +22,8 @@ apply=false
 q() { psql "$DATABASE_URL" -Atqc "$1"; }
 has_table() { [ "$(q "select to_regclass('public.$1') is not null")" = "t" ]; }
 has_column() { [ "$(q "select count(*) from information_schema.columns where table_schema='public' and table_name='$1' and column_name='$2'")" = "1" ]; }
+# check constraint $1 mentions the text $2
+check_has() { [ "$(q "select count(*) from pg_constraint where conname='$1' and pg_get_constraintdef(oid) like '%$2%'")" = "1" ]; }
 
 # migration file | check that it is already applied
 checks=(
@@ -35,6 +37,9 @@ checks=(
   "0034_campaigns.sql|has_table campaigns"
   "0035_campaign_targets.sql|has_column campaigns event_ids"
   "0036_transaction_and_election_states.sql|has_column event_transactions held_reason"
+  "0037_campaign_contact_groups.sql|has_column campaigns contact_group_ids"
+  "0038_campaign_drafts.sql|check_has campaigns_status_values draft"
+  "0039_campaign_portions.sql|has_column campaigns portions"
 )
 
 echo "database: $(q "select current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket')")"

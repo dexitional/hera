@@ -134,7 +134,7 @@ function ElectionBillingRow({ election, userId }: { election: any; userId: strin
           type="button"
           onClick={() => updateMutation.mutate({ isActive: !election.isActive })}
           disabled={updateMutation.isPending}
-          title={election.isActive ? "Disable election" : "Enable election"}
+          title={election.isActive ? "Disable election: stops all voting and hides it from the public list" : "Enable election: voting follows its status and dates again"}
           className="inline-flex focus:outline-none transition-transform active:scale-95 disabled:opacity-40"
         >
           {election.isActive ? (

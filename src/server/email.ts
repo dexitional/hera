@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { emailRichText, isRichText, richTextToPlain } from '#/lib/rich-text';
 
 // Transactional email (account verification, password reset, vote receipts)
 // sent through Gmail's SMTP server with an App Password.
@@ -137,20 +138,27 @@ function renderEmailLayout(params: { preheader?: string; bodyHtml: string }): st
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${BRAND.name}</title>
+    <style>
+      /* Phones: less side padding (clients that ignore this keep the desktop padding). */
+      @media only screen and (max-width: 560px) {
+        .hv-pad { padding: 28px 20px !important; }
+        .hv-logo { padding: 26px 20px !important; }
+      }
+    </style>
   </head>
   <body style="margin:0; padding:0; background-color:#f4f4f7;">
     ${params.preheader ? `<div style="display:none; max-height:0; overflow:hidden; mso-hide:all; opacity:0;">${params.preheader}</div>` : ''}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f7;">
       <tr>
         <td align="center" style="padding:32px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px; background-color:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 2px 10px rgba(10,25,42,0.08);">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:640px; background-color:#ffffff; border-radius:16px; overflow:hidden; box-shadow:0 2px 10px rgba(10,25,42,0.08);">
             <tr>
-              <td align="center" bgcolor="${BRAND.navy}" style="background-color:${BRAND.navy}; padding:28px 24px;">
-                <img src="${BRAND.logoUrl}" alt="${BRAND.name}" width="180" style="display:block; width:180px; max-width:100%; height:auto; border:0;" />
+              <td class="hv-logo" align="center" bgcolor="${BRAND.navy}" style="background-color:${BRAND.navy}; padding:32px 24px;">
+                <img src="${BRAND.logoUrl}" alt="${BRAND.name}" width="260" style="display:block; width:260px; max-width:100%; height:auto; border:0;" />
               </td>
             </tr>
             <tr>
-              <td style="padding:32px 28px; font-family:Arial, Helvetica, sans-serif; color:#18181b;">
+              <td class="hv-pad" style="padding:36px 40px; font-family:Arial, Helvetica, sans-serif; color:#18181b;">
                 ${params.bodyHtml}
               </td>
             </tr>
@@ -172,8 +180,10 @@ function renderEmailLayout(params: { preheader?: string; bodyHtml: string }): st
 // ==========================================
 // MARKETING CAMPAIGNS
 // ==========================================
-/** Plain text from the composer as email paragraphs: blank lines split paragraphs, links become clickable. */
+/** The campaign message as email HTML. Older campaigns stored plain text: blank lines split paragraphs, links become clickable. */
 export function campaignBodyHtml(body: string): string {
+  // From the rich-text editor: cleaned again here, then given inline styles.
+  if (isRichText(body)) return emailRichText(body, BRAND.primary);
   const linkify = (escaped: string) =>
     escaped.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (url) => `<a href="${url}" style="color:${BRAND.primary}; text-decoration:underline;">${url}</a>`);
   return body
@@ -187,13 +197,13 @@ export function campaignBodyHtml(body: string): string {
 /** A campaign email: the admin's subject as heading, their text, and an unsubscribe link. */
 export function campaignEmailHtml(params: { subject: string; body: string; unsubscribeUrl: string }): string {
   const bodyHtml = `
-    <h2 style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:20px; color:${BRAND.primary};">${escapeHtml(params.subject)}</h2>
+    <h2 style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:20px; color:${BRAND.navy};">${escapeHtml(params.subject)}</h2>
     ${campaignBodyHtml(params.body)}
     <p style="margin:24px 0 0; padding-top:16px; border-top:1px solid #eee; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:1.5; color:#888;">
       You're getting this because you've used ${BRAND.name}. Don't want these emails?
       <a href="${params.unsubscribeUrl}" style="color:#888; text-decoration:underline;">Unsubscribe</a>.
     </p>`;
-  return renderEmailLayout({ preheader: escapeHtml(params.body.replace(/\s+/g, ' ').slice(0, 120)), bodyHtml });
+  return renderEmailLayout({ preheader: escapeHtml(richTextToPlain(params.body).replace(/\s+/g, ' ').slice(0, 120)), bodyHtml });
 }
 
 export function verificationEmailHtml(params: { name: string; url: string }): string {

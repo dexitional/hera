@@ -133,6 +133,7 @@ export function toVoterLoginPayload(row: { voters: any; elections: any }) {
       status: e.status,
       startAt: e.startAt,
       endAt: e.endAt,
+      isActive: e.isActive,
       autoStop: e.autoStop,
       imageUrl: e.imageUrl,
     },

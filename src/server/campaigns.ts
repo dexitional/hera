@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
-import { desc, eq, inArray, sql } from 'drizzle-orm'
+import { cleanRichText, isRichText, richTextToPlain } from '#/lib/rich-text'
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { authMiddleware } from '#/middleware/authMiddleware'
 import { arcjetMiddleware, arcjetVoterLookupMiddleware } from '#/middleware/arcjetMiddleware'
 import { db } from '../db'
@@ -7,12 +8,13 @@ import { campaignRecipients, campaigns, elections, events } from '../db/schema'
 import { assertSuperAdmin } from './access-control'
 import { normalizePhone, toSmsRecipient, maskPhone } from '#/lib/phone'
 import {
-  asAudiences, asChannels, campaignProblem, campaignSmsText, campaignTargets, MAX_CAMPAIGN_RECIPIENTS, normalizeEmail, shortHost,
+  asAudiences, asChannels, asIds, asPortions, campaignProblem, campaignSmsText, campaignTargets, MAX_CAMPAIGN_RECIPIENTS, normalizeEmail, shortHost,
 } from '#/lib/campaigns'
 import { smsLength } from '#/lib/bulk-sms'
 import { sendSmsMessage, smsAvailable } from './sms-gateway'
 import { campaignEmailHtml, sendEmail } from './email'
 import { audienceSizes, campaignAddresses } from './campaigns/audience'
+import { contactGroupNames, contactGroupTargets } from './campaigns/contact-groups'
 import { optOut, readOptOutToken } from './campaigns/opt-out'
 import { campaignSender, cancelCampaign, enqueueCampaign, settleStaleCampaigns, siteBaseUrl } from './jobs/campaigns'
 
@@ -32,6 +34,7 @@ const draftFrom = (data: any) => {
     emailSubject: String(data?.emailSubject ?? '').trim(),
     emailBody: String(data?.emailBody ?? ''),
     ...campaignTargets(audiences, data),
+    portions: asPortions(data?.portions, audiences),
   }
 }
 
@@ -56,7 +59,7 @@ export const getCampaignsFn = createServerFn({ method: 'GET' })
     const rows = await db
       .select({
         id: campaigns.id, name: campaigns.name, channels: campaigns.channels, audiences: campaigns.audiences,
-        electionIds: campaigns.electionIds, eventIds: campaigns.eventIds,
+        electionIds: campaigns.electionIds, eventIds: campaigns.eventIds, contactGroupIds: campaigns.contactGroupIds, portions: campaigns.portions,
         smsMessage: campaigns.smsMessage, emailSubject: campaigns.emailSubject, status: campaigns.status,
         recipients: campaigns.recipients, sent: campaigns.sent, failed: campaigns.failed, skipped: campaigns.skipped,
         createdAt: campaigns.createdAt, completedAt: campaigns.completedAt,
@@ -66,19 +69,34 @@ export const getCampaignsFn = createServerFn({ method: 'GET' })
         emailCount: sql<number>`(select count(*)::int from campaign_recipients r where r.campaign_id = "campaigns"."id" and r.channel = 'email')`,
       })
       .from(campaigns)
+      .where(ne(campaigns.status, 'draft'))
       .orderBy(desc(campaigns.createdAt))
       .limit(50)
+    const drafts = await db
+      .select({
+        id: campaigns.id, name: campaigns.name, channels: campaigns.channels, audiences: campaigns.audiences,
+        electionIds: campaigns.electionIds, eventIds: campaigns.eventIds, contactGroupIds: campaigns.contactGroupIds, portions: campaigns.portions,
+        message: campaigns.emailBody, smsOwn: campaigns.smsMessage, emailSubject: campaigns.emailSubject,
+        updatedAt: campaigns.updatedAt,
+      })
+      .from(campaigns)
+      .where(eq(campaigns.status, 'draft'))
+      .orderBy(desc(campaigns.updatedAt))
+      .limit(100)
     // Deleted elections / events keep their place as "(deleted)".
     const titles = await targetTitles([...new Set(rows.flatMap((r) => r.electionIds))], [...new Set(rows.flatMap((r) => r.eventIds))])
-    const named = (ids: string[]) => ids.map((id) => titles.get(id) ?? '(deleted)')
+    const groupNames = await contactGroupNames([...new Set(rows.flatMap((r) => r.contactGroupIds))])
+    const named = (ids: string[], from: Map<string, string> = titles) => ids.map((id) => from.get(id) ?? '(deleted)')
     return {
       campaigns: rows.map((r) => ({
         ...r,
         electionTitles: named(r.electionIds),
         eventTitles: named(r.eventIds),
+        contactGroupTitles: named(r.contactGroupIds, groupNames),
         createdAt: r.createdAt.toISOString(),
         completedAt: r.completedAt?.toISOString() ?? null,
       })),
+      drafts: drafts.map((d) => ({ ...d, message: d.message ?? '', emailSubject: d.emailSubject ?? '', updatedAt: d.updatedAt.toISOString() })),
       smsAvailable: smsAvailable(),
       emailAvailable: emailAvailable(),
       siteHost: shortHost(siteBaseUrl()),
@@ -94,12 +112,12 @@ export const getCampaignAudienceFn = createServerFn({ method: 'GET' })
     return audienceSizes()
   })
 
-/** Elections and events a campaign can be narrowed to, newest first. */
+/** Elections, events and contact groups a campaign can be narrowed to, newest first. */
 export const getCampaignTargetsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async ({ context }: any) => {
     assertSuperAdmin(context?.user)
-    const [electionRows, eventRows] = await Promise.all([
+    const [electionRows, eventRows, groups] = await Promise.all([
       db
         .select({
           id: elections.id, title: elections.title, startAt: elections.startAt, createdAt: elections.createdAt,
@@ -114,11 +132,13 @@ export const getCampaignTargetsFn = createServerFn({ method: 'GET' })
         })
         .from(events)
         .orderBy(desc(events.createdAt)),
+      contactGroupTargets(),
     ])
     const when = (r: { startAt: Date | null; createdAt: Date }) => (r.startAt ?? r.createdAt).toISOString()
     return {
       elections: electionRows.map((r) => ({ id: r.id, title: r.title, date: when(r), count: r.voters })),
       events: eventRows.map((r) => ({ id: r.id, title: r.title, date: when(r), count: r.nominees })),
+      contactGroups: groups,
     }
   })
 
@@ -129,8 +149,8 @@ export const quoteCampaignFn = createServerFn({ method: 'POST' })
     assertSuperAdmin(context?.user)
     const channels = asChannels(data?.channels)
     const audiences = asAudiences(data?.audiences)
-    const a = await campaignAddresses(audiences, channels, campaignTargets(audiences, data))
-    return { sms: a.sms.length, email: a.email.length, optedOut: a.optedOut }
+    const a = await campaignAddresses(audiences, channels, campaignTargets(audiences, data), asPortions(data?.portions, audiences))
+    return { sms: a.sms.length, email: a.email.length, optedOut: a.optedOut, people: a.people }
   })
 
 /** Saves the campaign and starts sending it. */
@@ -145,7 +165,10 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
     if (draft.channels.includes('sms') && !smsAvailable()) throw new Error("SMS isn't set up on this server yet.")
     if (draft.channels.includes('email') && !emailAvailable()) throw new Error("Email isn't set up on this server yet (GMAIL_USER / GMAIL_APP_PASSWORD).")
 
-    const addresses = await campaignAddresses(draft.audiences, draft.channels, draft)
+    const addresses = await campaignAddresses(draft.audiences, draft.channels, draft, draft.portions)
+    // Each portion remembers how many people its audience had, so "batch 2"
+    // can be read later as "people 501-1,000 of 2,340".
+    const portions = Object.fromEntries(Object.entries(draft.portions).map(([a, p]) => [a, { ...p, total: addresses.people[a as keyof typeof addresses.people] ?? 0 }]))
     const total = addresses.sms.length + addresses.email.length
     if (total === 0) throw new Error('Nobody to send to: those audiences have no phones or emails on the chosen channels.')
     for (const c of draft.channels) {
@@ -154,23 +177,32 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
       }
     }
 
+    // Sending a saved draft turns that draft into the campaign.
+    const [draftId] = asIds([data?.draftId])
     const campaignId = await db.transaction(async (tx) => {
-      const [c] = await tx
-        .insert(campaigns)
-        .values({
-          name: draft.name,
-          channels: draft.channels,
-          audiences: draft.audiences,
-          electionIds: draft.electionIds,
-          eventIds: draft.eventIds,
-          // Stored exactly as sent: plain text with the opt-out line.
-          smsMessage: draft.channels.includes('sms') ? campaignSmsText(draft.smsMessage, host) : null,
-          emailSubject: draft.channels.includes('email') ? draft.emailSubject : null,
-          emailBody: draft.channels.includes('email') ? draft.emailBody.trim() : null,
-          recipients: total,
-          createdBy: admin.id,
-        })
-        .returning({ id: campaigns.id })
+      if (draftId) {
+        const [d] = await tx.select({ status: campaigns.status }).from(campaigns).where(eq(campaigns.id, draftId)).for('update')
+        if (!d || d.status !== 'draft') throw new Error('That draft was already sent or deleted. Reload the page.')
+      }
+      const values = {
+        name: draft.name,
+        channels: draft.channels,
+        audiences: draft.audiences,
+        electionIds: draft.electionIds,
+        eventIds: draft.eventIds,
+        contactGroupIds: draft.contactGroupIds,
+        portions,
+        // Stored exactly as sent: plain text with the opt-out line.
+        smsMessage: draft.channels.includes('sms') ? campaignSmsText(draft.smsMessage, host) : null,
+        emailSubject: draft.channels.includes('email') ? draft.emailSubject : null,
+        emailBody: draft.channels.includes('email') ? (isRichText(draft.emailBody) ? cleanRichText(draft.emailBody) : draft.emailBody.trim()) : null,
+        recipients: total,
+        createdBy: admin.id,
+        status: 'sending',
+      }
+      const [c] = draftId
+        ? await tx.update(campaigns).set({ ...values, createdAt: new Date(), updatedAt: new Date() }).where(eq(campaigns.id, draftId)).returning({ id: campaigns.id })
+        : await tx.insert(campaigns).values(values).returning({ id: campaigns.id })
       for (const channel of draft.channels) {
         const list = addresses[channel]
         for (let i = 0; i < list.length; i += 2000) {
@@ -196,6 +228,8 @@ export const sendCampaignFn = createServerFn({ method: 'POST' })
       smsPages: draft.channels.includes('sms') ? smsLength(campaignSmsText(draft.smsMessage, host)).segments : 0,
       elections: draft.electionIds.length,
       events: draft.eventIds.length,
+      contactGroups: draft.contactGroupIds.length,
+      portions: Object.keys(portions).length,
     }
   })
 
@@ -218,7 +252,7 @@ export const sendCampaignTestFn = createServerFn({ method: 'POST' })
     if (draft.channels.includes('email')) {
       const email = normalizeEmail(data?.testEmail)
       if (!email) throw new Error('Enter your email address for the test.')
-      if (!draft.emailSubject || !draft.emailBody.trim()) throw new Error('Write the email subject and message first.')
+      if (!draft.emailSubject || !richTextToPlain(draft.emailBody)) throw new Error('Write the email subject and message first.')
       await sendEmail({
         to: email,
         subject: `[Test] ${draft.emailSubject}`,
@@ -230,6 +264,56 @@ export const sendCampaignTestFn = createServerFn({ method: 'POST' })
     }
     if (!sent.length) throw new Error('Choose SMS, email or both.')
     return { sentTo: sent }
+  })
+
+// ---------------------------------------------------------------------------
+// Drafts: a campaign saved without sending. Nothing is checked beyond sizes;
+// the full checks run when it is sent.
+// ---------------------------------------------------------------------------
+
+/** Creates a draft, or updates one when `draftId` is given. */
+export const saveCampaignDraftFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware, authMiddleware])
+  .handler(async ({ context, data }: any) => {
+    const admin = assertSuperAdmin(context?.user)
+    const audiences = asAudiences(data?.audiences)
+    const message = String(data?.message ?? '')
+    if (message.length > 20_000) throw new Error('The message is too long (20,000 characters at most).')
+    const smsOwn = typeof data?.smsOwn === 'string' ? data.smsOwn.slice(0, 600) : null
+    const values = {
+      name: String(data?.name ?? '').trim().slice(0, 120) || 'Untitled draft',
+      channels: asChannels(data?.channels),
+      audiences,
+      ...campaignTargets(audiences, data),
+      portions: asPortions(data?.portions, audiences),
+      emailBody: isRichText(message) ? cleanRichText(message) : message,
+      smsMessage: smsOwn,
+      emailSubject: String(data?.emailSubject ?? '').trim().slice(0, 150),
+      status: 'draft',
+      recipients: 0,
+      updatedAt: new Date(),
+    }
+    const [draftId] = asIds([data?.draftId])
+    if (draftId) {
+      const [d] = await db.update(campaigns).set(values).where(and(eq(campaigns.id, draftId), eq(campaigns.status, 'draft')))
+        .returning({ id: campaigns.id, name: campaigns.name })
+      if (!d) throw new Error('That draft was already sent or deleted. Save it again as a new draft.')
+      return { id: d.id, name: d.name, created: false }
+    }
+    const [d] = await db.insert(campaigns).values({ ...values, createdBy: admin.id }).returning({ id: campaigns.id, name: campaigns.name })
+    return { id: d.id, name: d.name, created: true }
+  })
+
+export const deleteCampaignDraftFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware, authMiddleware])
+  .handler(async ({ context, data }: any) => {
+    assertSuperAdmin(context?.user)
+    const [draftId] = asIds([data?.draftId])
+    const [d] = draftId
+      ? await db.delete(campaigns).where(and(eq(campaigns.id, draftId), eq(campaigns.status, 'draft'))).returning({ id: campaigns.id, name: campaigns.name })
+      : []
+    if (!d) throw new Error('That draft was already sent or deleted.')
+    return { id: d.id, name: d.name }
   })
 
 export const cancelCampaignFn = createServerFn({ method: 'POST' })

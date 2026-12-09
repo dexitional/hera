@@ -499,6 +499,15 @@ export const campaigns = pgTable('campaigns', {
   // event voters and nominees only from these events.
   electionIds: jsonb('election_ids').$type<string[]>().default([]).notNull(),
   eventIds: jsonb('event_ids').$type<string[]>().default([]).notNull(),
+  // Contact groups (empty = all groups) when the audience includes "contacts".
+  contactGroupIds: jsonb('contact_group_ids').$type<string[]>().default([]).notNull(),
+  // Part of an audience only (see lib/campaigns.ts portions): audience ->
+  // { kind: 'batches', batches } or { kind: 'percent', from, to }, plus the
+  // audience's size when sent. A missing audience means everyone in it.
+  portions: jsonb('portions').$type<Record<string, any>>().default({}).notNull(),
+  // Sent campaigns: exactly what went out (SMS with its opt-out line, cleaned
+  // email HTML). Drafts: email_body is the editor's message, sms_message the
+  // separate SMS if one was written (null = the SMS follows the message).
   smsMessage: text('sms_message'),
   emailSubject: text('email_subject'),
   emailBody: text('email_body'),
@@ -513,7 +522,8 @@ export const campaigns = pgTable('campaigns', {
   completedAt: timestamp('completed_at', { withTimezone: true }),
 }, (t) => ({
   createdIdx: index('campaigns_created_idx').on(t.createdAt),
-  statusValues: check('campaigns_status_values', sql`${t.status} in ('sending', 'done', 'failed', 'cancelled')`),
+  // draft: saved, not sent (no recipients yet; see campaigns.ts for how its fields are used).
+  statusValues: check('campaigns_status_values', sql`${t.status} in ('draft', 'sending', 'done', 'failed', 'cancelled')`),
 }));
 
 export const campaignRecipients = pgTable('campaign_recipients', {
@@ -530,6 +540,31 @@ export const campaignRecipients = pgTable('campaign_recipients', {
   statusIdx: index('campaign_recipients_status_idx').on(t.campaignId, t.status),
   channelValues: check('campaign_recipients_channel_values', sql`${t.channel} in ('sms', 'email')`),
   statusValues: check('campaign_recipients_status_values', sql`${t.status} in ('pending', 'sending', 'sent', 'failed', 'skipped')`),
+}));
+
+// Campaign contact groups: lists a super admin uploads from Excel (people who
+// aren't Heravote users or voters). Platform-wide, not tied to an event;
+// unlike sms_contact_groups they hold emails as well as phones.
+export const campaignContactGroups = pgTable('campaign_contact_groups', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  name: text('name').notNull(),
+  createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const campaignContacts = pgTable('campaign_contacts', {
+  id: uuid('id').primaryKey().$defaultFn(() => uuidv7()),
+  groupId: uuid('group_id').references(() => campaignContactGroups.id, { onDelete: 'cascade' }).notNull(),
+  name: text('name'),
+  phone: text('phone'), // normalised, e.g. 0241234567
+  email: text('email'), // lower-case
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (t) => ({
+  // Each phone and each email once per group (NULLs don't clash).
+  groupPhoneUniq: uniqueIndex('campaign_contacts_group_phone_uniq').on(t.groupId, t.phone),
+  groupEmailUniq: uniqueIndex('campaign_contacts_group_email_uniq').on(t.groupId, t.email),
+  hasAddress: check('campaign_contacts_has_address', sql`${t.phone} is not null or ${t.email} is not null`),
 }));
 
 // People who asked not to get marketing campaigns on a channel. Never used

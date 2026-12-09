@@ -156,6 +156,7 @@ const PHASES: Record<ElectionPhase, { label: string; pill: string; dot: string; 
   live: { label: "Live now", pill: "bg-emerald-500/90 text-white", dot: "bg-white", ring: "border-emerald-400/40 hover:border-emerald-300/70 shadow-emerald-500/10" },
   upcoming: { label: "Upcoming", pill: "bg-amber-400/95 text-[#1f1300]", dot: "bg-[#1f1300]", ring: "border-slate-600/25 hover:border-amber-300/50" },
   waiting: { label: "Opening soon", pill: "bg-sky-400/95 text-[#06202e]", dot: "bg-[#06202e]", ring: "border-slate-600/25 hover:border-sky-300/50" },
+  suspended: { label: "Suspended", pill: "bg-rose-400/95 text-[#2a0710]", dot: "bg-[#2a0710]", ring: "border-slate-600/25 hover:border-rose-300/50" },
   closed: { label: "Closed", pill: "bg-slate-300/90 text-slate-800", dot: "bg-slate-600", ring: "border-slate-600/20 hover:border-slate-500/50" },
 };
 
@@ -171,6 +172,7 @@ function ElectionCard({ election: e, now, index }: { election: PublicElection; n
     phase === "live" ? (end ? { icon: Hourglass, text: <>Closes in <b className="text-white">{shortDuration(end.getTime() - now.getTime())}</b></> } : { icon: Hourglass, text: <>Voting is open</> })
     : phase === "upcoming" && start ? { icon: CalendarClock, text: <>Opens in <b className="text-white">{shortDuration(start.getTime() - now.getTime())}</b></> }
     : phase === "waiting" ? { icon: CalendarClock, text: <>Waiting for the organiser to open voting</> }
+    : phase === "suspended" ? { icon: CalendarClock, text: <>Voting is on hold</> }
     : { icon: CalendarX2, text: <>Closed{end && end < now ? <> {moment(end).format("D MMM YYYY")}</> : null}</> };
 
   return (

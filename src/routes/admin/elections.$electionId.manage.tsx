@@ -12,7 +12,8 @@ import {
   Receipt,
   CreditCard,
   FileText,
-  ArrowLeft
+  ArrowLeft,
+  PauseCircle
 } from "lucide-react";
 import { exportElectionResultsToFormatExcelFn, extendElectionEndTimeFn, getElectionOverview, resetElectionFn, updateElectionPublicStateFn, updateElectionStatusFn } from "#/server/tenant-elections";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -201,6 +202,16 @@ function ManageElectionConsole() {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Back to Election Console
         </Link>
+
+        {election?.isActive === false && (
+          <div role="status" className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+            <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" />
+            <p>
+              <b className="font-semibold">This election has been disabled by Heravote.</b>{" "}
+              Voters can't sign in or vote, on the web or by USSD, until it's enabled again. Contact Heravote support if you think this is a mistake.
+            </p>
+          </div>
+        )}
 
         {/* ================= WORKSPACE CONSOLE BREADCRUMB HEADER ================= */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0a192a]/50 p-6 rounded-xl border border-zinc-800">

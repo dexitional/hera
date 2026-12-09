@@ -260,6 +260,27 @@
       "when": 1796829810146,
       "tag": "0036_transaction_and_election_states",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796838293833,
+      "tag": "0037_campaign_contact_groups",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1796838773991,
+      "tag": "0038_campaign_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796839603155,
+      "tag": "0039_campaign_portions",
+      "breakpoints": true
     }
   ]
 }

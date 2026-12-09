@@ -1,0 +1,1 @@
+ALTER TABLE "campaigns" ADD COLUMN "portions" jsonb DEFAULT '{}'::jsonb NOT NULL;

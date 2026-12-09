@@ -1,0 +1,2 @@
+ALTER TABLE "campaigns" DROP CONSTRAINT "campaigns_status_values";--> statement-breakpoint
+ALTER TABLE "campaigns" ADD CONSTRAINT "campaigns_status_values" CHECK ("campaigns"."status" in ('draft', 'sending', 'done', 'failed', 'cancelled'));
