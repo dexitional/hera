@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the hand-run migrations 0027-0039 to a database that is not tracked by
+# Apply the hand-run migrations 0027-0040 to a database that is not tracked by
 # drizzle-kit (no rows in drizzle.__drizzle_migrations), skipping any that are
 # already in place. Each migration runs in its own transaction, so a failure
 # leaves that migration fully unapplied.
@@ -8,6 +8,11 @@
 #   scripts/apply-migrations.sh --apply    # apply the missing ones
 #
 # Uses DATABASE_URL from the environment, else from .env in the project root.
+#
+# Use this rather than `drizzle-kit push` (yarn db:push): push adds new tables
+# and columns but does not update a CHECK rule whose definition changed under
+# the same name (e.g. 0038's campaigns_status_values), so it can leave the
+# database half-updated. Running this afterwards repairs that.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -24,6 +29,8 @@ has_table() { [ "$(q "select to_regclass('public.$1') is not null")" = "t" ]; }
 has_column() { [ "$(q "select count(*) from information_schema.columns where table_schema='public' and table_name='$1' and column_name='$2'")" = "1" ]; }
 # check constraint $1 mentions the text $2
 check_has() { [ "$(q "select count(*) from pg_constraint where conname='$1' and pg_get_constraintdef(oid) like '%$2%'")" = "1" ]; }
+# no timestamp column without a time zone is left
+all_utc() { [ "$(q "select count(*) from information_schema.columns where table_schema='public' and data_type='timestamp without time zone'")" = "0" ]; }
 
 # migration file | check that it is already applied
 checks=(
@@ -40,6 +47,7 @@ checks=(
   "0037_campaign_contact_groups.sql|has_column campaigns contact_group_ids"
   "0038_campaign_drafts.sql|check_has campaigns_status_values draft"
   "0039_campaign_portions.sql|has_column campaigns portions"
+  "0040_utc_timestamps.sql|all_utc"
 )
 
 echo "database: $(q "select current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket')")"

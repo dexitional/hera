@@ -19,7 +19,9 @@ module.exports = {
       env: {
         NODE_ENV: 'production',
         PORT: 5005,
-        ...envConfig // 👈 This automatically grabs everything from your GitHub Secret
+        ...envConfig, // 👈 This automatically grabs everything from your GitHub Secret
+        // Every time is UTC (src/lib/time.ts); set last so .env can't change it.
+        TZ: 'UTC',
       }
     }
   ]

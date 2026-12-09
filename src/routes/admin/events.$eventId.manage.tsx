@@ -272,7 +272,7 @@ function ManageEventConsole() {
           </h3>
           {event.currentCycle ? (
             <p className="text-[10px] text-zinc-400 mt-2 font-medium">
-              Resets {new Date(event.currentCycle.endsAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} · All time: {(event.counts?.votesCast ?? 0).toLocaleString()}
+              Resets {`${new Date(event.currentCycle.endsAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} GMT`} · All time: {(event.counts?.votesCast ?? 0).toLocaleString()}
             </p>
           ) : (
             <p className="text-[10px] text-emerald-400 mt-2 font-medium flex items-center gap-1">

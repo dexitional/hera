@@ -177,7 +177,7 @@ function Details({ r }: { r: { votes: number; amount: number; nominee: string; c
     ["Event", r.event],
     ["Votes", r.votes.toLocaleString("en-GH")],
     ["Amount", `GH₵ ${r.amount.toFixed(2)}`],
-    ["Recorded", moment(r.at).format("D MMM YYYY, HH:mm")],
+    ["Recorded", moment.utc(r.at).format("D MMM YYYY, HH:mm [GMT]")],
     ...(r.phone ? [["Phone", r.phone] as [string, string]] : []),
     ["Reference", r.reference],
   ];

@@ -110,7 +110,7 @@ function Requests({ data, onChange }: { data: Data; onChange: () => Promise<unkn
                   {r.eventTitle && <> · {r.eventTitle}</>}
                 </p>
                 <p className="text-[11px] text-zinc-500">
-                  {moment(r.createdAt).format("D MMM YYYY, HH:mm")}
+                  {moment.utc(r.createdAt).format("D MMM YYYY, HH:mm [GMT]")}
                   {r.note && <> · Payment ref: <span className="text-zinc-300">{r.note}</span></>}
                   {r.adminNote && <> · {r.adminNote}</>}
                   {r.userId == null && r.contestantId && <> · balance {r.balance.toLocaleString("en-GH")}</>}
@@ -398,7 +398,7 @@ function Ledger({ data }: { data: Data }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-zinc-200">{holderLabel(l)}</span>
                 <span className="block truncate text-[11px] text-zinc-500">
-                  {moment(l.createdAt).format("D MMM YYYY, HH:mm")} · {l.kind === "purchase" ? "Purchase" : "Correction"}
+                  {moment.utc(l.createdAt).format("D MMM YYYY, HH:mm [GMT]")} · {l.kind === "purchase" ? "Purchase" : "Correction"}
                   {l.amountPaid != null && ` · ${formatMoney(l.amountPaid)}`}
                   {l.note && ` · ${l.note}`}
                 </span>

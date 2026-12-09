@@ -1,4 +1,5 @@
 import { authMiddleware } from '#/middleware/authMiddleware';
+import { formatUtc, parseUtc } from '#/lib/time';
 import { addCountryCode, buildElectionVoteUrl, chunkArray, maskPhoneNumber, prepareVotersForBulkImport, stripCountryCode } from '#/lib/utils';
 import { createServerFn } from '@tanstack/react-start';
 import { and, asc, desc, eq, or, sql, ilike, count } from 'drizzle-orm';
@@ -190,8 +191,8 @@ export const createElectionFn = createServerFn({ method: 'POST' })
         description: data.get("description") as string,
         // A new election always starts in setup.
         status: 'staged',
-        startAt: new Date(data.get("startAt") as string),
-        endAt: new Date(data.get("endAt") as string),
+        startAt: parseUtc(data.get("startAt")),
+        endAt: parseUtc(data.get("endAt")),
         placeholder: {
           username: (data.get("placeholderUsername") as string) || 'Username',
           password: (data.get("placeholderPassword") as string) || 'Password',
@@ -252,8 +253,8 @@ export const updateElectionFn = createServerFn({ method: 'POST' })
           isActive: data.get("isActive") as boolean,
           description: data.get("description") as string,
           status: nextStatus as string,
-          startAt: new Date(data.get("startAt") as string),
-          endAt: new Date(data.get("endAt") as string),
+          startAt: parseUtc(data.get("startAt")),
+          endAt: parseUtc(data.get("endAt")),
           placeholder: {
             username: (data.get("placeholderUsername") as string) || 'Username',
             password: (data.get("placeholderPassword") as string) || 'Password',
@@ -895,7 +896,7 @@ export const exportElectionResultsToExcelFn = createServerFn({ method: 'GET' })
         { 'Election Metric Description': 'Total Registered Eligible Voters', 'Value / Metric Tally': votersCountResult?.count ?? 0 },
         { 'Election Metric Description': 'Configured Positions Scope Count', 'Value / Metric Tally': rawPositions.length },
         { 'Election Metric Description': 'Registered Candidates Count', 'Value / Metric Tally': rawCandidateTallies.length },
-        { 'Election Metric Description': 'Export Generation Timestamp', 'Value / Metric Tally': new Date().toLocaleString() }
+        { 'Election Metric Description': 'Export Generation Timestamp', 'Value / Metric Tally': formatUtc(new Date()) }
       ];
       const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
       summarySheet['!cols'] = [{ wch: 35 }, { wch: 45 }];
@@ -962,7 +963,7 @@ export const exportElectionResultsToExcelFn = createServerFn({ method: 'GET' })
         'Action Description Reference': log.candidateName ? `${log.positionTitle} (${log.candidateName})` : `${log.positionTitle} (Explicit Abstention)`,
         'Anonymous Voter Identifier': generateVoterMask(index),
         'Channel System Route': 'WEB',
-        'Casting Date Log': new Date(log.createdAt).toLocaleString()
+        'Casting Date Log': formatUtc(log.createdAt)
       }));
 
       const auditSheet = XLSX.utils.json_to_sheet(auditRows);
@@ -1127,7 +1128,7 @@ export const exportElectionResultsToFormatExcelFn = createServerFn({ method: 'GE
         { desc: 'Total Registered Eligible Voters', val: votersCountResult?.count ?? 0 },
         { desc: 'Configured Positions Scope Count', val: rawPositions.length },
         { desc: 'Registered Candidates Count', val: rawCandidateTallies.length },
-        { desc: 'Export Generation Timestamp', val: new Date().toLocaleString() }
+        { desc: 'Export Generation Timestamp', val: formatUtc(new Date()) }
       ];
       const summarySheet = createStyledSheet(summaryHeaders, summaryRows, [{ wch: 35 }, { wch: 45 }]);
       XLSX.utils.book_append_sheet(workbook, summarySheet, 'Executive Summary');
@@ -1194,7 +1195,7 @@ export const exportElectionResultsToFormatExcelFn = createServerFn({ method: 'GE
         desc: log.candidateName ? `${log.positionTitle} (${log.candidateName})` : `${log.positionTitle} (Explicit Abstention)`,
         mask: generateVoterMask(index),
         channel: 'WEB',
-        date: new Date(log.createdAt).toLocaleString()
+        date: formatUtc(log.createdAt)
       }));
 
       const auditSheet = createStyledSheet(auditHeaders, auditRows, [{ wch: 18 }, { wch: 42 }, { wch: 26 }, { wch: 20 }, { wch: 24 }]);
@@ -2439,7 +2440,7 @@ export const exportVotersToExcelFn = createServerFn({ method: 'GET' })
         'Invitation Code': revealToken(voter),
         'Voting Status': voter.hasVoted ? 'Voted' : 'Pending',
         'Account Verified': voter.isVerified ? 'Yes' : 'No',
-        'Date Invited': voter.invitedAt ? new Date(voter.invitedAt).toLocaleDateString() : 'N/A',
+        'Date Invited': voter.invitedAt ? formatUtc(voter.invitedAt, { time: false }) : 'N/A',
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(formattedRows);

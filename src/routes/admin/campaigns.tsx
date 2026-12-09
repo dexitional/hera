@@ -2,16 +2,16 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Ban, CheckCircle2, FilePen, Filter, FlaskConical, Loader2, Mail, Megaphone, MessageSquareText, PenLine, Plus, Save, Search, Send, Trash2, Undo2, Users, XCircle,
+  AlertTriangle, Ban, CheckCircle2, Copy, FilePen, RefreshCw, Filter, FlaskConical, Loader2, Mail, Megaphone, MessageSquareText, PenLine, Plus, Save, Search, Send, Trash2, Undo2, Users, XCircle,
 } from "lucide-react";
 import moment from "moment";
 import {
-  cancelCampaignFn, deleteCampaignDraftFn, getCampaignAudienceFn, getCampaignsFn, getCampaignTargetsFn, quoteCampaignFn, saveCampaignDraftFn,
+  cancelCampaignFn, deleteCampaignDraftFn, getCampaignAudienceFn, getCampaignsFn, getCampaignTargetsFn, quoteCampaignFn, resendCampaignFn, saveCampaignDraftFn,
   sendCampaignFn, sendCampaignTestFn,
 } from "#/server/campaigns";
 import {
   AUDIENCE_CHANNELS, AUDIENCE_LABELS, BATCH_SIZE, batchCount, CAMPAIGN_AUDIENCES, campaignProblem, campaignSmsText, MAX_CAMPAIGN_TARGETS,
-  PERCENT_PRESETS, portionLabel, portionRanges, portionSize, type AudiencePortion, type CampaignPortions,
+  PERCENT_PRESETS, portionLabel, reusableMessage, portionRanges, portionSize, type AudiencePortion, type CampaignPortions,
   usesContacts, usesElections, usesEvents, type CampaignAudience, type CampaignChannel,
 } from "#/lib/campaigns";
 import { MAX_SMS_SEGMENTS, smsLength } from "#/lib/bulk-sms";
@@ -50,10 +50,10 @@ function CampaignsPage() {
   // Poll while anything is sending.
   useQuery({ ...listQuery(), refetchInterval: sending ? 4000 : false });
   // A draft opened for editing; the key remounts the composer with its content.
-  const [editing, setEditing] = useState<{ draft: Draft | null; key: number }>({ draft: null, key: 0 });
+  const [editing, setEditing] = useState<{ draft: ComposerInitial | null; key: number }>({ draft: null, key: 0 });
   // The draft the composer has open (also one it just saved for the first time).
   const [openDraftId, setOpenDraftId] = useState<string | null>(null);
-  const open = (draft: Draft | null) => {
+  const open = (draft: ComposerInitial | null) => {
     setEditing((e) => ({ draft, key: e.key + 1 }));
     setOpenDraftId(draft?.id ?? null);
     document.getElementById("campaign-composer")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -74,7 +74,7 @@ function CampaignsPage() {
       <Composer key={editing.key} initial={editing.draft} history={data.campaigns} onNew={() => open(null)} onDraftChange={setOpenDraftId} smsAvailable={data.smsAvailable} emailAvailable={data.emailAvailable} siteHost={data.siteHost} sender={data.sender} />
       {data.drafts.length > 0 && <Drafts drafts={data.drafts} editingId={openDraftId} onEdit={open} />}
       <ContactGroups />
-      <History campaigns={data.campaigns} />
+      <History campaigns={data.campaigns} onClone={(c) => open(cloneOf(c))} />
     </div>
   );
 }
@@ -84,9 +84,26 @@ function CampaignsPage() {
 // ---------------------------------------------------------------------------
 
 type Draft = Awaited<ReturnType<typeof getCampaignsFn>>["drafts"][number];
+/** What the composer opens with: a saved draft, or a copy of a sent campaign (no id yet). */
+type ComposerInitial = Omit<Draft, "id" | "updatedAt"> & { id: string | null; clonedFrom?: string };
+
+/** An editable copy of a sent campaign: same message, channels, audiences, narrowing and portions. */
+function cloneOf(c: CampaignRow): ComposerInitial {
+  const { message, smsOwn } = reusableMessage({ smsMessage: c.smsMessage, emailBody: c.emailBody });
+  // Portions without the audience size recorded at the time.
+  const portions = Object.fromEntries(Object.entries((c.portions ?? {}) as CampaignPortions).map(([a, p]) => {
+    const { total: _total, ...rest } = p as AudiencePortion;
+    return [a, rest];
+  }));
+  return {
+    id: null, clonedFrom: c.name, name: `${c.name} (copy)`.slice(0, 120),
+    channels: c.channels, audiences: c.audiences, electionIds: c.electionIds, eventIds: c.eventIds, contactGroupIds: c.contactGroupIds,
+    portions, message, smsOwn, emailSubject: c.emailSubject ?? "",
+  };
+}
 
 function Composer({ initial, history, onNew, onDraftChange, smsAvailable, emailAvailable, siteHost, sender }: {
-  initial: Draft | null; history: CampaignRow[]; onNew: () => void; onDraftChange: (id: string | null) => void;
+  initial: ComposerInitial | null; history: CampaignRow[]; onNew: () => void; onDraftChange: (id: string | null) => void;
   smsAvailable: boolean; emailAvailable: boolean; siteHost: string; sender: { name: string; address: string };
 }) {
   const queryClient = useQueryClient();
@@ -206,8 +223,14 @@ function Composer({ initial, history, onNew, onDraftChange, smsAvailable, emailA
   };
 
   return (
-    <Card title={draftId ? "Edit draft" : "New campaign"} subtitle="Write once; it goes out by the channels you pick.">
+    <Card title={draftId ? "Edit draft" : initial?.clonedFrom ? "Copy of a campaign" : "New campaign"} subtitle="Write once; it goes out by the channels you pick.">
       <div id="campaign-composer" className="scroll-mt-20 space-y-6">
+        {!draftId && initial?.clonedFrom && (
+          <p className="flex flex-wrap items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-200">
+            <Copy className="h-3.5 w-3.5 shrink-0" /> Copied from "{initial.clonedFrom}". Rename it and change anything you like, then send it or save it as a draft.
+            <button type="button" onClick={onNew} className="ml-auto inline-flex items-center gap-1 font-semibold text-purple-300 hover:text-purple-100"><Plus className="h-3.5 w-3.5" /> Start a new campaign</button>
+          </p>
+        )}
         {draftId && (
           <p className="flex flex-wrap items-center gap-2 rounded-lg border border-purple-500/30 bg-purple-500/10 px-3 py-2 text-xs text-purple-200">
             <FilePen className="h-3.5 w-3.5 shrink-0" /> Editing a saved draft. Save draft keeps your changes; Send campaign sends it.
@@ -217,7 +240,8 @@ function Composer({ initial, history, onNew, onDraftChange, smsAvailable, emailA
         {/* 1. Name */}
         <label className="block space-y-1.5">
           <span className={label}>1. Campaign name (only admins see it)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. December awards season promo" className={field} />
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. December awards season promo" className={field}
+            autoFocus={!!initial?.clonedFrom} onFocus={(e) => { if (initial?.clonedFrom && !draftId) e.currentTarget.select(); }} />
         </label>
 
         {/* 2. Channels */}
@@ -489,10 +513,10 @@ function PortionPicker({ audience, people, portion, setPortion, previous }: {
                     return (
                       <button key={b} type="button" aria-pressed={on} data-batch={b}
                         onClick={() => setPortion({ kind: "batches", batches: on ? portion.batches.filter((x) => x !== b) : [...portion.batches, b].sort((x, y) => x - y) })}
-                        title={sent ? `Already sent ${moment(sent).format("D MMM YYYY")}` : undefined}
+                        title={sent ? `Already sent ${moment.utc(sent).format("D MMM YYYY")}` : undefined}
                         className={`rounded-lg border px-2 py-1.5 text-left text-[11px] transition-colors ${on ? "border-purple-500/60 bg-purple-500/15 text-white" : "border-zinc-800 text-zinc-300 hover:border-zinc-600"}`}>
                         <span className="block font-semibold">Batch {b}</span>
-                        <span className="block text-zinc-500">{n(from)}-{n(to)}{sent && <span className="text-amber-300"> · sent {moment(sent).format("D MMM")}</span>}</span>
+                        <span className="block text-zinc-500">{n(from)}-{n(to)}{sent && <span className="text-amber-300"> · sent {moment.utc(sent).format("D MMM")}</span>}</span>
                       </button>
                     );
                   })}
@@ -526,7 +550,7 @@ function PortionPicker({ audience, people, portion, setPortion, previous }: {
 
       {previous.length > 0 && (
         <p className="text-[11px] text-zinc-500">
-          Already sent: {previous.slice(0, 6).map((p, i) => <span key={i}>{i ? "; " : ""}<span className="text-zinc-300">{portionLabel(p.portion)}</span> ({moment(p.at).format("D MMM")})</span>)}
+          Already sent: {previous.slice(0, 6).map((p, i) => <span key={i}>{i ? "; " : ""}<span className="text-zinc-300">{portionLabel(p.portion)}</span> ({moment.utc(p.at).format("D MMM")})</span>)}
           {previous.length > 6 && ` and ${previous.length - 6} more`}
         </p>
       )}
@@ -603,7 +627,7 @@ function TargetPicker({ kind, heading, items, failed, mode, setMode, selected, s
                           className="h-4 w-4 shrink-0 accent-purple-500" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm text-white">{t.title}</span>
-                          <span className="block text-[11px] text-zinc-500">{moment(t.date).format("D MMM YYYY")} · {n(t.count)} {unit}{t.count === 1 ? "" : "s"}</span>
+                          <span className="block text-[11px] text-zinc-500">{moment.utc(t.date).format("D MMM YYYY")} · {n(t.count)} {unit}{t.count === 1 ? "" : "s"}</span>
                         </span>
                       </label>
                     </li>
@@ -692,7 +716,7 @@ function DraftItem({ d, editing, onEdit }: { d: Draft; editing: boolean; onEdit:
           {editing && <span className="rounded-full bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-purple-300 ring-1 ring-purple-400/30">Open above</span>}
         </p>
         <p className="mt-0.5 text-[11px] text-zinc-500">
-          Saved {moment(d.updatedAt).fromNow()}
+          Saved {moment.utc(d.updatedAt).fromNow()}
           {d.channels.length > 0 && <> · {(d.channels as string[]).map((c) => (c === "sms" ? "SMS" : "Email")).join(" + ")}</>}
           {d.audiences.length > 0 && <> · {(d.audiences as string[]).map((a) => AUDIENCE_LABELS[a as CampaignAudience]?.label ?? a).join(", ")}</>}
         </p>
@@ -728,14 +752,14 @@ const STATUS: Record<string, { label: string; cls: string }> = {
   cancelled: { label: "Stopped", cls: "bg-zinc-500/20 text-zinc-300 ring-zinc-400/30" },
 };
 
-function History({ campaigns }: { campaigns: CampaignRow[] }) {
+function History({ campaigns, onClone }: { campaigns: CampaignRow[]; onClone: (c: CampaignRow) => void }) {
   return (
     <Card title="Sent campaigns" subtitle="The 50 most recent. Progress updates while a campaign is sending." padded={false}>
       {campaigns.length === 0 ? (
         <EmptyState icon={Megaphone} title="No campaigns yet" description="Your first campaign will show here with its delivery progress." />
       ) : (
         <ul className="divide-y divide-zinc-800">
-          {campaigns.map((c) => <CampaignItem key={c.id} c={c} />)}
+          {campaigns.map((c) => <CampaignItem key={c.id} c={c} onClone={() => onClone(c)} />)}
         </ul>
       )}
     </Card>
@@ -744,10 +768,11 @@ function History({ campaigns }: { campaigns: CampaignRow[] }) {
 
 const scopeText = (titles: string[]) => (titles.length <= 3 ? titles.join(", ") : `${titles.slice(0, 2).join(", ")} and ${titles.length - 2} more`);
 
-function CampaignItem({ c }: { c: CampaignRow }) {
+function CampaignItem({ c, onClone }: { c: CampaignRow; onClone: () => void }) {
   const queryClient = useQueryClient();
   const [stopping, setStopping] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const done = c.sent + c.failed + c.skipped;
   const pct = c.recipients ? Math.round((done / c.recipients) * 100) : 0;
   const st = STATUS[c.status] ?? STATUS.done;
@@ -770,7 +795,7 @@ function CampaignItem({ c }: { c: CampaignRow }) {
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1 ${st.cls}`}>{st.label}</span>
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-500">
-            {moment(c.createdAt).format("D MMM YYYY, HH:mm")} · {(c.audiences as string[]).map((a) => AUDIENCE_LABELS[a as CampaignAudience]?.label ?? a).join(", ")}
+            {moment.utc(c.createdAt).format("D MMM YYYY, HH:mm [GMT]")} · {(c.audiences as string[]).map((a) => AUDIENCE_LABELS[a as CampaignAudience]?.label ?? a).join(", ")}
             {c.electionTitles.length > 0 && <> · Elections: <span className="text-zinc-300">{scopeText(c.electionTitles)}</span></>}
             {c.eventTitles.length > 0 && <> · Events: <span className="text-zinc-300">{scopeText(c.eventTitles)}</span></>}
             {c.contactGroupTitles.length > 0 && <> · Groups: <span className="text-zinc-300">{scopeText(c.contactGroupTitles)}</span></>}
@@ -779,11 +804,20 @@ function CampaignItem({ c }: { c: CampaignRow }) {
             ))}
           </p>
         </div>
-        {c.status === "sending" && (
-          <button type="button" onClick={stop} disabled={stopping} className={secondary}>
-            {stopping ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />} Stop
+        <div className="flex flex-wrap items-center gap-1.5">
+          {c.status === "sending" ? (
+            <button type="button" onClick={stop} disabled={stopping} className={secondary}>
+              {stopping ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Ban className="h-3.5 w-3.5" />} Stop
+            </button>
+          ) : (
+            <button type="button" onClick={() => setResending((v) => !v)} aria-expanded={resending} className={secondary}>
+              <RefreshCw className="h-3.5 w-3.5" /> Resend
+            </button>
+          )}
+          <button type="button" onClick={onClone} title="Open an editable copy in the composer" className={secondary}>
+            <Copy className="h-3.5 w-3.5" /> Clone
           </button>
-        )}
+        </div>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-zinc-400">
         {c.smsCount > 0 && <span className="inline-flex items-center gap-1"><MessageSquareText className="h-3 w-3" /> {n(c.smsCount)} phones</span>}
@@ -802,7 +836,62 @@ function CampaignItem({ c }: { c: CampaignRow }) {
           {c.emailSubject && <p className="mt-1.5">Email subject: <span className="text-zinc-200">{c.emailSubject}</span></p>}
         </details>
       )}
+      {resending && c.status !== "sending" && <ResendPanel c={c} onClose={() => setResending(false)} />}
       {err && <p className="text-xs text-rose-400">{err}</p>}
     </li>
+  );
+}
+
+/** Send a finished campaign again, to the same audience as it is now, under a new name. */
+function ResendPanel({ c, onClose }: { c: CampaignRow; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(`${c.name} (resent)`.slice(0, 120));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const settings = {
+    channels: c.channels, audiences: c.audiences, electionIds: c.electionIds, eventIds: c.eventIds, contactGroupIds: c.contactGroupIds, portions: c.portions,
+  };
+  const { data: reach, isLoading, isError } = useQuery({
+    queryKey: ["resend-reach", c.id],
+    queryFn: () => quoteCampaignFn({ data: settings } as any) as Promise<{ sms: number; email: number; optedOut: number }>,
+    staleTime: 30_000,
+  });
+  const parts = reach ? [(c.channels as string[]).includes("sms") ? `${n(reach.sms)} phone${reach.sms === 1 ? "" : "s"}` : null, (c.channels as string[]).includes("email") ? `${n(reach.email)} email${reach.email === 1 ? "" : "s"}` : null].filter(Boolean) : [];
+
+  const resend = async () => {
+    setError(null); setBusy(true);
+    try {
+      const r: any = await resendCampaignFn({ data: { campaignId: c.id, name } } as any);
+      setDone(`"${r.name}" is sending. It shows at the top of this list.`);
+      await queryClient.invalidateQueries({ queryKey: ["campaigns"] });
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  };
+
+  if (done) {
+    return <p role="status" className="flex items-start gap-1.5 rounded-lg border border-emerald-900/50 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 className="mt-px h-3.5 w-3.5 shrink-0" /> {done}</p>;
+  }
+  return (
+    <div className="space-y-2.5 rounded-xl border border-amber-900/50 bg-amber-950/20 p-3" data-resend={c.name}>
+      <p className="text-xs text-amber-100">
+        Send the same message to the same audience{Object.keys(c.portions ?? {}).length ? " and portion" : ""} again. Who it reaches is counted now: new people are included, anyone who opted out is not.
+      </p>
+      <label className="block space-y-1">
+        <span className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Name for the new campaign</span>
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label="Resend name" className={field} />
+      </label>
+      <p className="flex items-center gap-1.5 text-xs text-zinc-300" data-resend-reach>
+        <Users className="h-3.5 w-3.5 text-purple-400" />
+        {isLoading ? "Counting…" : isError || !reach ? "Couldn't count right now." : <span>Reaches <b className="text-white">{parts.join(" and ") || "nobody"}</b>{reach.optedOut ? ` (${n(reach.optedOut)} opted out)` : ""}</span>}
+      </p>
+      {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={resend} disabled={busy || !name.trim() || !reach || !(reach.sms + reach.email)} className={primary}>
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Resend now
+        </button>
+        <button type="button" onClick={onClose} disabled={busy} className={secondary}>Cancel</button>
+      </div>
+    </div>
   );
 }

@@ -30,7 +30,7 @@ const MILESTONES = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000
 
 export const n = (v: number) => Math.round(v).toLocaleString('en-GH')
 const shortDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GH', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-const when = (iso: string) => new Date(iso).toLocaleString('en-GH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (iso: string) => new Date(iso).toLocaleString('en-GH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
 const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`
 const ordinal = (k: number) => {
   const s = ['th', 'st', 'nd', 'rd'], v = k % 100
@@ -239,7 +239,7 @@ export function NomineeDashboard({ contestantId, aside }: { contestantId: string
             <span className={`absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 ${isFetching ? 'motion-safe:animate-ping' : ''}`} />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
           </span>
-          Live · {new Date(dataUpdatedAt).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit' })}
+          Live · {new Date(dataUpdatedAt).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} GMT
         </span>
       )}
     </div>
@@ -301,7 +301,7 @@ export function NomineeDashboard({ contestantId, aside }: { contestantId: string
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Reveal delay={0}>
             {cycle
-              ? <Stat label="This cycle" value={own.cycle ?? 0} hint={`resets ${new Date(cycle.endsAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} · ${n(own.total)} all time`} icon={Vote} />
+              ? <Stat label="This cycle" value={own.cycle ?? 0} hint={`resets ${new Date(cycle.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })} · ${n(own.total)} all time`} icon={Vote} />
               : <Stat label="Total votes" value={own.total} hint={`from ${n(own.payments)} ${own.payments === 1 ? 'payment' : 'payments'}`} icon={Vote} />}
           </Reveal>
           <Reveal delay={70}><Stat label="Today" value={today} icon={Flame} delta={<DeltaBadge delta={{ pct: pct(today, yesterday), label: 'vs yesterday' }} />} hint="vs yesterday" /></Reveal>

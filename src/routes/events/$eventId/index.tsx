@@ -110,7 +110,7 @@ function RouteComponent() {
             {event.startAt && (
               <span className="px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30">
                 <CalendarClock className="w-3.5 h-3.5 text-purple-400" />
-                <span className="text-zinc-300">Opens {moment(event.startAt).format("LLL")}</span>
+                <span className="text-zinc-300">Opens {moment.utc(event.startAt).format("LLL [GMT]")}</span>
               </span>
             )}
           </div>

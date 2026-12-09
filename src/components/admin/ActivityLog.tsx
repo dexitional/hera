@@ -146,7 +146,7 @@ function Entry({ row, scopedTo }: { row: ActivityRow; scopedTo?: string }) {
   const cat = asActivityCategory(row.category)
   const Icon = (cat && CATEGORY_ICONS[cat]) || UserCog
   const failed = row.action === 'auth.sign_in_failed' || row.action === 'nominee.sign_in_failed'
-  const at = moment(row.createdAt)
+  const at = moment.utc(row.createdAt)
   const device = describeDevice(row.userAgent)
   // On a user's page, say who did it when it was someone else (nobody, for a failed sign-in).
   const byOther = Boolean(scopedTo && row.userId && row.userId !== scopedTo)
@@ -160,7 +160,7 @@ function Entry({ row, scopedTo }: { row: ActivityRow; scopedTo?: string }) {
         <div className="flex flex-col gap-0.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
           <p className="text-sm text-zinc-100 wrap-break-word">{row.summary}</p>
           <time dateTime={new Date(row.createdAt).toISOString()} title={at.format('dddd, D MMMM YYYY, HH:mm:ss')} className="shrink-0 text-[11px] text-zinc-500 sm:text-right">
-            {at.format('D MMM YYYY, HH:mm')}
+            {at.format('D MMM YYYY, HH:mm [GMT]')}
           </time>
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">

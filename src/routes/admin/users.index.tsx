@@ -264,9 +264,9 @@ function UsersDirectory() {
                       </span>
                     </td>
 
-                    <td className="px-6 py-4 align-middle whitespace-nowrap" title={new Date(u.createdAt).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short" })}>
-                      <span className="block text-xs text-zinc-300">{new Date(u.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span>
-                      <span className="block text-[11px] text-zinc-500">{new Date(u.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                    <td className="px-6 py-4 align-middle whitespace-nowrap" title={`${new Date(u.createdAt).toLocaleString("en-GB", { dateStyle: "full", timeStyle: "short", timeZone: "UTC" })} GMT`}>
+                      <span className="block text-xs text-zinc-300">{new Date(u.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}</span>
+                      <span className="block text-[11px] text-zinc-500">{`${new Date(u.createdAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} GMT`}</span>
                     </td>
 
                     <td className="px-6 py-4 align-middle text-right">

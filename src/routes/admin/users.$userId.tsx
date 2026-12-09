@@ -87,7 +87,7 @@ function ElectionBillingRow({ election, userId }: { election: any; userId: strin
           </span>
           {election.endAt && (
             <span className="text-[11px] text-zinc-500 font-mono flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-zinc-600" /> Ends {moment(election.endAt).format("MMM D, YYYY")}
+              <Calendar className="w-3 h-3 text-zinc-600" /> Ends {moment.utc(election.endAt).format("MMM D, YYYY")}
             </span>
           )}
         </div>
@@ -169,7 +169,7 @@ function EventRow({ event }: { event: any }) {
       <td className="px-6 py-4 align-middle">
         {event.endAt && (
           <span className="text-[11px] text-zinc-500 font-mono flex items-center gap-1">
-            <Calendar className="w-3 h-3 text-zinc-600" /> Ends {moment(event.endAt).format("MMM D, YYYY")}
+            <Calendar className="w-3 h-3 text-zinc-600" /> Ends {moment.utc(event.endAt).format("MMM D, YYYY")}
           </span>
         )}
       </td>
@@ -198,14 +198,14 @@ function EventRow({ event }: { event: any }) {
 /** When the account was created and how it has been used. Times shown in the viewer's timezone. */
 function AccountTimeline({ userId }: { userId: string }) {
   const { data: info }: any = useSuspenseQuery(userInsightsQueryOptions(userId));
-  const when = (d: any) => (d ? moment(d) : null);
+  const when = (d: any) => (d ? moment.utc(d) : null);
   const stat = (label: string, d: any, empty: string) => {
     const m = when(d);
     return (
       <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 p-3">
         <dt className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</dt>
         <dd className="mt-1 text-sm font-semibold text-white" title={m ? m.format("dddd, D MMMM YYYY, HH:mm:ss") : undefined}>
-          {m ? m.format("D MMM YYYY, HH:mm") : <span className="font-normal text-zinc-500">{empty}</span>}
+          {m ? m.format("D MMM YYYY, HH:mm [GMT]") : <span className="font-normal text-zinc-500">{empty}</span>}
         </dd>
         {m && <dd className="text-[11px] text-zinc-500">{m.fromNow()}</dd>}
       </div>

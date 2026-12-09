@@ -144,7 +144,7 @@ export function CreditsPanel({ panel, balance, bundles, instructions, requests, 
                   <div className="min-w-0">
                     <p className="font-semibold text-zinc-200">{r.bundleName} · {formatCredits(r.credits)} · {formatMoney(r.price)}</p>
                     <p className="text-zinc-500">
-                      {moment(r.createdAt).format('D MMM YYYY, HH:mm')}
+                      {moment.utc(r.createdAt).format('D MMM YYYY, HH:mm [GMT]')}
                       {r.adminNote ? ` · ${r.adminNote}` : ''}
                     </p>
                   </div>
@@ -384,7 +384,7 @@ export function BroadcastList({ panel, broadcasts, showSender }: { panel: string
               <li key={b.id} className="rounded-xl border border-zinc-800 bg-zinc-900/40 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-500">
                   <span>
-                    {moment(b.createdAt).format('D MMM YYYY, HH:mm')}
+                    {moment.utc(b.createdAt).format('D MMM YYYY, HH:mm [GMT]')}
                     {showSender && <> · {b.senderType === 'nominee' ? 'Nominee ' : ''}<b className="text-zinc-300">{b.senderName ?? (b.senderType === 'nominee' ? 'a nominee' : 'Organiser')}</b></>}
                     {' '}· to {b.groupNames.join(', ')}
                   </span>

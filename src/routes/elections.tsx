@@ -173,7 +173,7 @@ function ElectionCard({ election: e, now, index }: { election: PublicElection; n
     : phase === "upcoming" && start ? { icon: CalendarClock, text: <>Opens in <b className="text-white">{shortDuration(start.getTime() - now.getTime())}</b></> }
     : phase === "waiting" ? { icon: CalendarClock, text: <>Waiting for the organiser to open voting</> }
     : phase === "suspended" ? { icon: CalendarClock, text: <>Voting is on hold</> }
-    : { icon: CalendarX2, text: <>Closed{end && end < now ? <> {moment(end).format("D MMM YYYY")}</> : null}</> };
+    : { icon: CalendarX2, text: <>Closed{end && end < now ? <> {moment.utc(end).format("D MMM YYYY")}</> : null}</> };
 
   return (
     <Link

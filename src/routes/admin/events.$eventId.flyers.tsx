@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { parseUtc, TIME_ZONE_LABEL, toUtcInput } from "#/lib/time";
 import { queryOptions, useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -39,8 +40,6 @@ const input = "w-full rounded-lg border border-zinc-700 bg-[#0a192a]/50 px-3 py-
 const label = "block text-[11px] font-bold uppercase tracking-wider text-zinc-500";
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
 
-/** datetime-local value (local time) for a date. */
-const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 function FlyerStudio() {
   const { eventId } = Route.useParams();
@@ -360,7 +359,7 @@ function TemplateSection({ eventId, studio, disabled }: { eventId: string; studi
           <div className="min-w-0 space-y-2 text-xs">
             <p className="flex items-center gap-1.5 font-semibold text-emerald-400"><Lock className="h-3.5 w-3.5" /> Approved and locked</p>
             <p className="text-zinc-400">
-              By {t.lockedBy ?? "an admin"}{t.lockedAt ? ` on ${new Date(t.lockedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}.
+              By {t.lockedBy ?? "an admin"}{t.lockedAt ? ` on ${new Date(t.lockedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}` : ""}.
             </p>
             <p className="text-zinc-500">
               {FLYER_ENGINES[t.engine as FlyerEngine]?.label ?? t.engine} · {fmt.label} · {t.exactStrip ? "exact voting strip on every flyer" : "voting details drawn by the AI"}
@@ -466,7 +465,7 @@ function Generator({ eventId, studio, initialNominee, disabled }: { eventId: str
   const [nomineeId, setNomineeId] = useState<string | null>(initialNominee && studio.nominees.some((n) => n.id === initialNominee) ? initialNominee : null);
   const [search, setSearch] = useState("");
   const defaultTarget = studio.event.endAt ? new Date(studio.event.endAt) : studio.event.startAt ? new Date(studio.event.startAt) : null;
-  const [target, setTarget] = useState(defaultTarget && defaultTarget > new Date() ? toLocalInput(defaultTarget) : "");
+  const [target, setTarget] = useState(defaultTarget && defaultTarget > new Date() ? toUtcInput(defaultTarget) : "");
   const [cdLabel, setCdLabel] = useState("");
   const [format, setFormat] = useState<FlyerFormat>((template?.format as FlyerFormat) ?? "post");
   const [engine, setEngine] = useState<FlyerEngine | undefined>(defaultEngine(studio, template?.engine));
@@ -479,7 +478,7 @@ function Generator({ eventId, studio, initialNominee, disabled }: { eventId: str
   }, [template?.id]);
 
   const nominee = studio.nominees.find((n) => n.id === nomineeId) ?? null;
-  const autoLabel = target ? countdownLabel(new Date(target)) : null;
+  const autoLabel = target ? countdownLabel(parseUtc(target)!) : null;
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
     return studio.nominees.filter((n) => !q || n.name.toLowerCase().includes(q) || n.code.toLowerCase().includes(q) || (n.category ?? "").toLowerCase().includes(q)).slice(0, 50);
@@ -491,7 +490,7 @@ function Generator({ eventId, studio, initialNominee, disabled }: { eventId: str
       data: {
         eventId, kind, format, engine, notes,
         contestantId: kind === "nominee" ? nomineeId : null,
-        countdownTarget: kind === "countdown" && target ? new Date(target).toISOString() : null,
+        countdownTarget: kind === "countdown" && target ? parseUtc(target)?.toISOString() ?? null : null,
         countdownLabel: kind === "countdown" ? cdLabel : null,
       },
     } as any),
@@ -560,7 +559,7 @@ function Generator({ eventId, studio, initialNominee, disabled }: { eventId: str
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1.5">
-                <span className={label}>Counting down to</span>
+                <span className={label}>Counting down to ({TIME_ZONE_LABEL})</span>
                 <input type="datetime-local" value={target} onChange={(e) => setTarget(e.target.value)} className={input} />
               </label>
               <label className="space-y-1.5">
@@ -813,7 +812,7 @@ function FlyerCard({ eventId, flyer: f, studio }: { eventId: string; flyer: Flye
         <div className="min-w-0">
           <p className="truncate text-xs font-bold text-white">{title}</p>
           <p className="truncate text-[11px] text-zinc-500">
-            {f.kind === "template" ? "Template" : f.kind === "nominee" ? "Nominee" : "Countdown"} · {fmt.label} · {engineLabel} · {new Date(f.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+            {f.kind === "template" ? "Template" : f.kind === "nominee" ? "Nominee" : "Countdown"} · {fmt.label} · {engineLabel} · {new Date(f.createdAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })}
           </p>
         </div>
 

@@ -24,7 +24,7 @@ function ElectionReceiptPage() {
   const { data: election }: any = useSuspenseQuery(electionsQueryOptions(electionId));
 
   const receiptNumber = `RCPT-${String(election.id).padStart(5, '0')}`;
-  const generatedDate = moment().format('MMMM D, YYYY');
+  const generatedDate = moment.utc().format('MMMM D, YYYY');
   const amountPaid = election.billAmount ? Number(election.billAmount) : 0;
 
   return (

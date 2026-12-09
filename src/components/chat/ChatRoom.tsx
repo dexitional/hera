@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { utcDay } from '#/lib/time'
 import { ArrowDown, ImagePlus, Loader2, Lock, Megaphone, MicOff, MoreVertical, Pin, PinOff, SendHorizontal, ShieldCheck, Trash2, X } from 'lucide-react'
 import { RichMedia, RichText } from '#/components/media/MediaEmbed'
 import type { ChatMessage } from './useChatRoom'
@@ -15,12 +16,13 @@ const dayLabel = (iso: string) => {
   const d = new Date(iso)
   const today = new Date()
   const yesterday = new Date(today.getTime() - 86_400_000)
-  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString()
+  // Days in UTC, like every time in Heravote.
+  const same = (a: Date, b: Date) => utcDay(a) === utcDay(b)
   if (same(d, today)) return 'Today'
   if (same(d, yesterday)) return 'Yesterday'
-  return d.toLocaleDateString('en-GH', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' })
+  return d.toLocaleDateString('en-GH', { weekday: 'short', day: 'numeric', month: 'short', year: d.getUTCFullYear() === today.getUTCFullYear() ? undefined : 'numeric', timeZone: 'UTC' })
 }
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit' })
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GH', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('')
 
 function Avatar({ m }: { m: ChatMessage }) {
@@ -156,7 +158,7 @@ export function ChatRoom({
   const rows: React.ReactNode[] = []
   let prev: ChatMessage | null = null
   for (const m of messages) {
-    const newDay = !prev || new Date(prev.createdAt).toDateString() !== new Date(m.createdAt).toDateString()
+    const newDay = !prev || utcDay(prev.createdAt) !== utcDay(m.createdAt)
     if (newDay) {
       rows.push(
         <div key={`d-${m.id}`} className="my-3 flex items-center gap-3" role="separator">

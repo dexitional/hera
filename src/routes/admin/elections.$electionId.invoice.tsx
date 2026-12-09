@@ -24,7 +24,7 @@ function ElectionInvoicePage() {
   const { data: election }: any = useSuspenseQuery(electionsQueryOptions(electionId));
 
   const invoiceNumber = `INV-${String(election.id).padStart(5, '0')}`;
-  const issueDate = moment().format('MMMM D, YYYY');
+  const issueDate = moment.utc().format('MMMM D, YYYY');
   const amountDue = election.billAmount ? Number(election.billAmount) : 0;
 
   return (

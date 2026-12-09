@@ -269,7 +269,7 @@ function TransactionsDirectory() {
                         )}
                         {tx.createdAt && (
                           <time dateTime={new Date(tx.createdAt).toISOString()} className="whitespace-nowrap text-[10px] font-mono text-zinc-500">
-                            {moment(tx.createdAt).format("D MMM YYYY, HH:mm")}
+                            {moment.utc(tx.createdAt).format("D MMM YYYY, HH:mm [GMT]")}
                           </time>
                         )}
                       </div>

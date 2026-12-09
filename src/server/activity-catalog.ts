@@ -175,6 +175,14 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
   renameContactGroupFn: { action: 'campaign.contacts_rename', category: 'settings', target: 'platform', text: ({ result }) => `Renamed a contact group to "${result?.groupName ?? ''}"`, meta: (_d, r) => ({ groupId: r?.groupId }) },
   deleteContactGroupFn: { action: 'campaign.contacts_delete', category: 'settings', target: 'platform', text: ({ result }) => `Deleted the contact group "${result?.groupName ?? ''}" (${plural(result?.contacts, 'contact')})`, meta: (_d, r) => ({ groupId: r?.groupId }) },
   removeGroupContactFn: { action: 'campaign.contacts_remove', category: 'settings', target: 'platform', text: ({ result }) => `Removed a contact from the contact group "${result?.groupName ?? ''}"`, meta: (_d, r) => ({ groupId: r?.groupId }) },
+  resendCampaignFn: {
+    action: 'campaign.resend', category: 'settings', target: 'platform',
+    text: ({ result }) => {
+      const parts = [result?.sms ? plural(result.sms, 'phone') : null, result?.email ? plural(result.email, 'email') : null].filter(Boolean)
+      return `Resent the campaign "${result?.resentFrom ?? ''}" as "${result?.name ?? ''}" to ${parts.join(' and ') || 'nobody'}`
+    },
+    meta: (_d, r) => ({ campaignId: r?.id, sms: r?.sms, email: r?.email }),
+  },
   saveCampaignDraftFn: { action: 'campaign.draft_save', category: 'settings', target: 'platform', text: ({ result }) => `${result?.created ? 'Saved' : 'Updated'} the campaign draft "${result?.name ?? ''}"`, meta: (_d, r) => ({ campaignId: r?.id }) },
   deleteCampaignDraftFn: { action: 'campaign.draft_delete', category: 'settings', target: 'platform', text: ({ result }) => `Deleted the campaign draft "${result?.name ?? ''}"`, meta: (_d, r) => ({ campaignId: r?.id }) },
   cancelCampaignFn: { action: 'campaign.cancel', category: 'settings', target: 'platform', text: () => 'Stopped a campaign', meta: (_d, r) => ({ campaignId: r?.campaignId }) },

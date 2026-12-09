@@ -77,3 +77,12 @@ export function richTextToPlain(body: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
+
+const escapeHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** Plain text (an SMS, an older plain email) as editor content: one paragraph per line. */
+export function plainToRichText(text: string): string {
+  const lines = text.replace(/\r\n/g, '\n').trim().split('\n')
+  if (!lines.join('').trim()) return ''
+  return lines.map((l) => (l.trim() ? `<p>${escapeHtml(l)}</p>` : '<p></p>')).join('')
+}

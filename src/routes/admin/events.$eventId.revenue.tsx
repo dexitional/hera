@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { parseUtc, TIME_ZONE, TIME_ZONE_LABEL, toUtcInput } from "#/lib/time";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, ArrowLeft, Banknote, Check, CircleDollarSign, Copy, Landmark, Lock, Percent, Plus, Receipt, Smartphone, Wallet, X } from "lucide-react";
@@ -77,9 +78,8 @@ export const Route = createFileRoute("/admin/events/$eventId/revenue")({
   component: EventRevenue,
 });
 
-// "YYYY-MM-DDTHH:mm" in local time, for <input type="datetime-local">.
-const toLocalInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-const formatDate = (iso: string) => new Date(iso).toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short" });
+// Times are UTC (GMT): the input shows and takes UTC, dates are shown in UTC.
+const formatDate = (iso: string) => `${new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: TIME_ZONE })} ${TIME_ZONE_LABEL}`;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 function Card({ label, value, hint, icon: Icon, tone, emphasis }: any) {
@@ -116,12 +116,12 @@ function EventRevenue() {
   });
 
   // ---- record withdrawal
-  const blankForm = () => ({ amount: "", method: "mobile_money" as WithdrawalMethod, recipient: "", reference: "", note: "", paidAt: toLocalInput(new Date()) });
+  const blankForm = () => ({ amount: "", method: "mobile_money" as WithdrawalMethod, recipient: "", reference: "", note: "", paidAt: toUtcInput(new Date()) });
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(blankForm);
   const recordMutation = useMutation({
     mutationFn: () =>
-      recordWithdrawalFn({ data: { eventId, ...form, paidAt: new Date(form.paidAt).toISOString() } } as any),
+      recordWithdrawalFn({ data: { eventId, ...form, paidAt: parseUtc(form.paidAt)?.toISOString() } } as any),
     onSuccess: () => {
       setForm(blankForm());
       setShowForm(false);
@@ -285,8 +285,8 @@ function EventRevenue() {
                   <input value={form.reference} onChange={set("reference")} maxLength={120} className={inputClass} />
                 </label>
                 <label className="text-xs text-zinc-400 space-y-1">
-                  <span>Date paid</span>
-                  <input required type="datetime-local" value={form.paidAt} max={toLocalInput(new Date())} onChange={set("paidAt")} className={inputClass} />
+                  <span>Date paid ({TIME_ZONE_LABEL})</span>
+                  <input required type="datetime-local" value={form.paidAt} max={toUtcInput(new Date())} onChange={set("paidAt")} className={inputClass} />
                 </label>
                 <label className="text-xs text-zinc-400 space-y-1">
                   <span>Note (optional)</span>
