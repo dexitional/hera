@@ -1,4 +1,4 @@
-import { CalendarCheck, History, Landmark, LayoutDashboard, MessageSquareText, Newspaper, Settings, Sparkles, Users } from 'lucide-react'
+import { CalendarCheck, History, Landmark, LayoutDashboard, Megaphone, MessageSquareText, Newspaper, Settings, Sparkles, Users } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export type NavItem = {
@@ -16,6 +16,7 @@ export const MAIN_NAV: NavItem[] = [
   { label: 'Events', to: '/admin/events', icon: Sparkles, keywords: 'awards nominees categories votes' },
   { label: 'Revenue', to: '/admin/revenue', icon: Landmark, keywords: 'withdrawals payouts fees money', superOnly: true },
   { label: 'SMS credits', to: '/admin/sms', icon: MessageSquareText, keywords: 'bulk sms bundles credits top up requests', superOnly: true },
+  { label: 'Campaigns', to: '/admin/campaigns', icon: Megaphone, keywords: 'marketing broadcast advert announce sms email newsletter', superOnly: true },
   { label: 'Users', to: '/admin/users', icon: Users, keywords: 'accounts admins organisations', superOnly: true },
   { label: 'Content', to: '/admin/content', icon: Newspaper, keywords: 'blog posts articles news cms', superOnly: true },
   { label: 'Activity', to: '/admin/activity', icon: History, keywords: 'audit log logs sign-in history export print', superOnly: true },
@@ -39,7 +40,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   manage: 'Overview', voters: 'Voters', candidates: 'Candidates', positions: 'Positions', feed: 'Live feed',
   adminfeed: 'Admin feed', results: 'Results', edit: 'Edit', new: 'New', categories: 'Categories',
   contestants: 'Nominees', transactions: 'Transactions', chat: 'Nominees chat', invoice: 'Invoice', receipt: 'Receipt', pay: 'Payment',
-  organizations: 'Organisations', public: 'Public page', content: 'Content', activity: 'Activity log', print: 'Print', flyers: 'Flyer Studio', sms: 'Bulk SMS',
+  organizations: 'Organisations', public: 'Public page', content: 'Content', activity: 'Activity log', print: 'Print', flyers: 'Flyer Studio', sms: 'Bulk SMS', campaigns: 'Campaigns',
 }
 // What an ID segment is, based on the segment before it.
 const ID_LABELS: Record<string, string> = {

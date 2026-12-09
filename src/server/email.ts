@@ -12,6 +12,8 @@ import nodemailer, { type Transporter } from 'nodemailer';
 //   GMAIL_FROM_ADDRESS=...              only if it is a verified "Send mail as"
 //                                       alias of GMAIL_USER; otherwise Gmail
 //                                       rewrites From to GMAIL_USER anyway
+//   SMTP_HOST / SMTP_PORT / SMTP_SECURE another SMTP server instead of Gmail
+//                                       (e.g. a local mail catcher in tests)
 //
 // Sending limits: about 500 recipients/day for a personal Gmail account and
 // about 2,000/day for Google Workspace. Large Google-login elections send one
@@ -31,8 +33,12 @@ function getTransporter(): Transporter {
   if (!user || !pass) {
     throw new Error('sendEmail: GMAIL_USER and GMAIL_APP_PASSWORD must be configured.');
   }
+  const host = process.env.SMTP_HOST?.trim();
+  const server = host
+    ? { host, port: Number(process.env.SMTP_PORT) || 587, secure: process.env.SMTP_SECURE === 'true' }
+    : GMAIL_SMTP;
   transporter ??= nodemailer.createTransport({
-    ...GMAIL_SMTP,
+    ...server,
     auth: { user, pass },
     // Reuse a few authenticated connections instead of logging in per email.
     pool: true,
@@ -70,7 +76,7 @@ export function htmlToText(html: string): string {
 // setup looks identical to a successful send. Callers that must never fail
 // their own flow because of a mail hiccup (e.g. better-auth's
 // sendVerificationEmail) are responsible for catching this.
-export async function sendEmail(params: { to: string; subject: string; html: string }): Promise<void> {
+export async function sendEmail(params: { to: string; subject: string; html: string; headers?: Record<string, string> }): Promise<void> {
   const mailer = getTransporter();
   const fromName = process.env.SMTP_FROM_NAME || 'Heravote';
   const fromAddress = process.env.GMAIL_FROM_ADDRESS?.trim() || process.env.GMAIL_USER!.trim();
@@ -82,6 +88,7 @@ export async function sendEmail(params: { to: string; subject: string; html: str
       subject: params.subject,
       html: params.html,
       text: htmlToText(params.html),
+      ...(params.headers && { headers: params.headers }),
     });
   } catch (err: any) {
     // EAUTH usually means a wrong App Password, or 2-Step Verification is off.
@@ -151,6 +158,33 @@ function renderEmailLayout(params: { preheader?: string; bodyHtml: string }): st
     </table>
   </body>
 </html>`;
+}
+
+// ==========================================
+// MARKETING CAMPAIGNS
+// ==========================================
+/** Plain text from the composer as email paragraphs: blank lines split paragraphs, links become clickable. */
+export function campaignBodyHtml(body: string): string {
+  const linkify = (escaped: string) =>
+    escaped.replace(/\bhttps?:\/\/[^\s<]+[^\s<.,;:!?)\]'"]/g, (url) => `<a href="${url}" style="color:${BRAND.primary}; text-decoration:underline;">${url}</a>`);
+  return body
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .split(/\n{2,}/)
+    .map((p) => `<p style="margin:0 0 14px; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:1.6; color:#18181b;">${linkify(escapeHtml(p)).replace(/\n/g, '<br />')}</p>`)
+    .join('\n');
+}
+
+/** A campaign email: the admin's subject as heading, their text, and an unsubscribe link. */
+export function campaignEmailHtml(params: { subject: string; body: string; unsubscribeUrl: string }): string {
+  const bodyHtml = `
+    <h2 style="margin:0 0 16px; font-family:Arial, Helvetica, sans-serif; font-size:20px; color:${BRAND.primary};">${escapeHtml(params.subject)}</h2>
+    ${campaignBodyHtml(params.body)}
+    <p style="margin:24px 0 0; padding-top:16px; border-top:1px solid #eee; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:1.5; color:#888;">
+      You're getting this because you've used ${BRAND.name}. Don't want these emails?
+      <a href="${params.unsubscribeUrl}" style="color:#888; text-decoration:underline;">Unsubscribe</a>.
+    </p>`;
+  return renderEmailLayout({ preheader: escapeHtml(params.body.replace(/\s+/g, ' ').slice(0, 120)), bodyHtml });
 }
 
 export function verificationEmailHtml(params: { name: string; url: string }): string {

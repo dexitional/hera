@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TicketsRouteImport } from './routes/tickets'
 import { Route as StoreRouteImport } from './routes/store'
+import { Route as StopRouteImport } from './routes/stop'
 import { Route as ElectionsRouteImport } from './routes/elections'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as AboutRouteImport } from './routes/about'
@@ -35,9 +37,11 @@ import { Route as AuthSigninRouteImport } from './routes/auth.signin'
 import { Route as AuthResetPasswordRouteImport } from './routes/auth.reset-password'
 import { Route as AuthForgotPasswordRouteImport } from './routes/auth.forgot-password'
 import { Route as AuthErrorRouteImport } from './routes/auth.error'
+import { Route as ApiUnsubscribeRouteImport } from './routes/api/unsubscribe'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminRevenueRouteImport } from './routes/admin/revenue'
 import { Route as AdminPublicRouteImport } from './routes/admin/public'
+import { Route as AdminCampaignsRouteImport } from './routes/admin/campaigns'
 import { Route as NomineeNomineeIdIndexRouteImport } from './routes/nominee/$nomineeId/index'
 import { Route as EventsEventIdIndexRouteImport } from './routes/events/$eventId/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users.index'
@@ -106,6 +110,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnsubscribeRoute = UnsubscribeRouteImport.update({
+  id: '/unsubscribe',
+  path: '/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TicketsRoute = TicketsRouteImport.update({
   id: '/tickets',
   path: '/tickets',
@@ -114,6 +123,11 @@ const TicketsRoute = TicketsRouteImport.update({
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StopRoute = StopRouteImport.update({
+  id: '/stop',
+  path: '/stop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElectionsRoute = ElectionsRouteImport.update({
@@ -231,6 +245,11 @@ const AuthErrorRoute = AuthErrorRouteImport.update({
   path: '/auth/error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUnsubscribeRoute = ApiUnsubscribeRouteImport.update({
+  id: '/api/unsubscribe',
+  path: '/api/unsubscribe',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -244,6 +263,11 @@ const AdminRevenueRoute = AdminRevenueRouteImport.update({
 const AdminPublicRoute = AdminPublicRouteImport.update({
   id: '/public',
   path: '/public',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminCampaignsRoute = AdminCampaignsRouteImport.update({
+  id: '/campaigns',
+  path: '/campaigns',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const NomineeNomineeIdIndexRoute = NomineeNomineeIdIndexRouteImport.update({
@@ -598,12 +622,16 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/stop': typeof StopRoute
   '/store': typeof StoreRoute
   '/tickets': typeof TicketsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/campaigns': typeof AdminCampaignsRoute
   '/admin/public': typeof AdminPublicRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/auth/error': typeof AuthErrorRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -689,12 +717,16 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/stop': typeof StopRoute
   '/store': typeof StoreRoute
   '/tickets': typeof TicketsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/campaigns': typeof AdminCampaignsRoute
   '/admin/public': typeof AdminPublicRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/auth/error': typeof AuthErrorRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -783,12 +815,16 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/stop': typeof StopRoute
   '/store': typeof StoreRoute
   '/tickets': typeof TicketsRoute
+  '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/campaigns': typeof AdminCampaignsRoute
   '/admin/public': typeof AdminPublicRoute
   '/admin/revenue': typeof AdminRevenueRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/api/unsubscribe': typeof ApiUnsubscribeRoute
   '/auth/error': typeof AuthErrorRoute
   '/auth/forgot-password': typeof AuthForgotPasswordRoute
   '/auth/reset-password': typeof AuthResetPasswordRoute
@@ -878,12 +914,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/stop'
     | '/store'
     | '/tickets'
+    | '/unsubscribe'
     | '/welcome'
+    | '/admin/campaigns'
     | '/admin/public'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/api/unsubscribe'
     | '/auth/error'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -969,12 +1009,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/stop'
     | '/store'
     | '/tickets'
+    | '/unsubscribe'
     | '/welcome'
+    | '/admin/campaigns'
     | '/admin/public'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/api/unsubscribe'
     | '/auth/error'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -1062,12 +1106,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/stop'
     | '/store'
     | '/tickets'
+    | '/unsubscribe'
     | '/welcome'
+    | '/admin/campaigns'
     | '/admin/public'
     | '/admin/revenue'
     | '/admin/settings'
+    | '/api/unsubscribe'
     | '/auth/error'
     | '/auth/forgot-password'
     | '/auth/reset-password'
@@ -1156,9 +1204,12 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
   ElectionsRoute: typeof ElectionsRoute
+  StopRoute: typeof StopRoute
   StoreRoute: typeof StoreRoute
   TicketsRoute: typeof TicketsRoute
+  UnsubscribeRoute: typeof UnsubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
+  ApiUnsubscribeRoute: typeof ApiUnsubscribeRoute
   AuthErrorRoute: typeof AuthErrorRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
@@ -1190,6 +1241,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unsubscribe': {
+      id: '/unsubscribe'
+      path: '/unsubscribe'
+      fullPath: '/unsubscribe'
+      preLoaderRoute: typeof UnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tickets': {
       id: '/tickets'
       path: '/tickets'
@@ -1202,6 +1260,13 @@ declare module '@tanstack/react-router' {
       path: '/store'
       fullPath: '/store'
       preLoaderRoute: typeof StoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/stop': {
+      id: '/stop'
+      path: '/stop'
+      fullPath: '/stop'
+      preLoaderRoute: typeof StopRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elections': {
@@ -1365,6 +1430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/unsubscribe': {
+      id: '/api/unsubscribe'
+      path: '/api/unsubscribe'
+      fullPath: '/api/unsubscribe'
+      preLoaderRoute: typeof ApiUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/settings'
@@ -1384,6 +1456,13 @@ declare module '@tanstack/react-router' {
       path: '/public'
       fullPath: '/admin/public'
       preLoaderRoute: typeof AdminPublicRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/campaigns': {
+      id: '/admin/campaigns'
+      path: '/campaigns'
+      fullPath: '/admin/campaigns'
+      preLoaderRoute: typeof AdminCampaignsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/nominee/$nomineeId/': {
@@ -1838,6 +1917,7 @@ const AdminElectionsElectionIdFeedRouteWithChildren =
   )
 
 interface AdminRouteRouteChildren {
+  AdminCampaignsRoute: typeof AdminCampaignsRoute
   AdminPublicRoute: typeof AdminPublicRoute
   AdminRevenueRoute: typeof AdminRevenueRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -1897,6 +1977,7 @@ interface AdminRouteRouteChildren {
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
+  AdminCampaignsRoute: AdminCampaignsRoute,
   AdminPublicRoute: AdminPublicRoute,
   AdminRevenueRoute: AdminRevenueRoute,
   AdminSettingsRoute: AdminSettingsRoute,
@@ -2003,9 +2084,12 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
   ElectionsRoute: ElectionsRoute,
+  StopRoute: StopRoute,
   StoreRoute: StoreRoute,
   TicketsRoute: TicketsRoute,
+  UnsubscribeRoute: UnsubscribeRoute,
   WelcomeRoute: WelcomeRoute,
+  ApiUnsubscribeRoute: ApiUnsubscribeRoute,
   AuthErrorRoute: AuthErrorRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,

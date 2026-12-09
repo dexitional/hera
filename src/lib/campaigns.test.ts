@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { asAudiences, asChannels, campaignProblem, campaignSmsText, normalizeEmail, shortHost } from './campaigns'
+import { smsLength } from './bulk-sms'
+
+const draft = { name: 'Promo', channels: ['sms' as const], audiences: ['users' as const], smsMessage: 'Hi', emailSubject: '', emailBody: '' }
+
+describe('campaign rules', () => {
+  it('keeps only known channels and audiences', () => {
+    expect(asChannels(['email', 'fax', 'sms'])).toEqual(['sms', 'email'])
+    expect(asAudiences(['nominees', 'x'])).toEqual(['nominees'])
+    expect(asChannels('sms')).toEqual([])
+  })
+
+  it('adds a plain-text opt-out line to every SMS', () => {
+    const t = campaignSmsText('Vote “now” 🎉', 'heravote.com')
+    expect(t).toBe('Vote "now"\nSTOP: heravote.com/stop')
+    expect(smsLength(t).encoding).toBe('GSM')
+  })
+
+  it('explains what is missing', () => {
+    expect(campaignProblem({ ...draft, name: ' ' }, 'h.com')).toMatch(/name/)
+    expect(campaignProblem({ ...draft, channels: [] }, 'h.com')).toMatch(/SMS, email or both/)
+    expect(campaignProblem({ ...draft, audiences: [] }, 'h.com')).toMatch(/who to send/)
+    expect(campaignProblem({ ...draft, channels: ['email'], audiences: ['nominees'] }, 'h.com')).toMatch(/only be reached by SMS/)
+    expect(campaignProblem({ ...draft, smsMessage: '' }, 'h.com')).toMatch(/SMS message/)
+    expect(campaignProblem({ ...draft, smsMessage: 'x'.repeat(700) }, 'h.com')).toMatch(/pages long/)
+    expect(campaignProblem({ ...draft, channels: ['email'], emailSubject: 'S' }, 'h.com')).toMatch(/email message/)
+    expect(campaignProblem(draft, 'h.com')).toBeNull()
+    expect(campaignProblem({ ...draft, channels: ['sms', 'email'], emailSubject: 'S', emailBody: 'Body' }, 'h.com')).toBeNull()
+  })
+
+  it('normalises emails and hosts', () => {
+    expect(normalizeEmail('  Ama@Example.COM ')).toBe('ama@example.com')
+    expect(normalizeEmail('not-an-email')).toBeNull()
+    expect(shortHost('https://www.heravote.com/')).toBe('heravote.com')
+    expect(shortHost('http://localhost:3200')).toBe('localhost:3200')
+  })
+})
