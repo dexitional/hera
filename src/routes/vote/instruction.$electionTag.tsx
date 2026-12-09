@@ -283,8 +283,8 @@ function VotingInstructions({ election }: any) {
   const canLookUp = mode !== 'google' && election.showFeed && !['staged', 'ended'].includes(election.status)
 
   const countdown =
-    phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())}`
-    : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())}`
+    phase === 'live' && end ? `Closes in ${shortDuration(end.getTime() - now.getTime())} · ${moment.utc(end).format('HH:mm [GMT]')}`
+    : phase === 'upcoming' && start ? `Opens in ${shortDuration(start.getTime() - now.getTime())} · ${moment.utc(start).format('HH:mm [GMT]')}`
     : phase === 'waiting' ? 'The organiser will open voting shortly'
     : phase === 'suspended' ? 'Voting is on hold'
     : phase === 'closed' && end ? `Closed ${moment.utc(end).format('D MMM YYYY, HH:mm [GMT]')}`
