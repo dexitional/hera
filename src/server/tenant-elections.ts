@@ -205,7 +205,9 @@ export const createElectionFn = createServerFn({ method: 'POST' })
       return resp;
 
     } catch (error) {
-      console.log(error)
+      // Previously only logged, so the form was told the save had worked.
+      console.error('[createElectionFn]', error)
+      throw error
     }
   });
 
@@ -267,7 +269,9 @@ export const updateElectionFn = createServerFn({ method: 'POST' })
       return resp
 
     } catch (error) {
-      console.log(error)
+      // Previously only logged, so the form was told the save had worked.
+      console.error('[updateElectionFn]', error)
+      throw error
     }
   });
 
