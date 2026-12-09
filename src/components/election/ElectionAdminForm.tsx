@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createElectionFn, updateElectionFn } from "#/server/tenant-elections";
 import { useNavigate } from "@tanstack/react-router";
 import { convertToFormData } from "#/lib/utils";
+import { toUserMessage } from "#/lib/errors";
 
 export default function ElectionAdminForm({ data, forUserId, forUserName }: any) {
   
@@ -24,6 +25,7 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
         const [dropdowns, setDropdowns] = useState({ authMode: false });
         const [isSubmitting, setIsSubmitting] = useState(false);
         const [submitSuccess, setSubmitSuccess] = useState(false);
+        const [errorMessage, setErrorMessage] = useState<string | null>(null);
         const isEditMode = data != null;
 
         const authModeLabels: Record<string, string> = {
@@ -93,7 +95,6 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
             onSuccess: () => {
               queryClient.invalidateQueries({ queryKey: ['elections-admin'] });
             },
-            onError: (error) => alert(error.message)
           });
         
         const editMutation = useMutation({
@@ -101,16 +102,13 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
             onSuccess: () => {
               queryClient.invalidateQueries({ queryKey: ['elections-admin'] });
             },
-            onError: (error) => console.error(error.message)
         });
 
         const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             e.preventDefault();
             setIsSubmitting(true);
+            setErrorMessage(null);
             try {
-              // Simulate database runtime driver delay latency
-              await new Promise((resolve) => setTimeout(resolve, 1000));
-              
               let newFormData: any = convertToFormData({
                     ...formData,
                     // Typed times are UTC (GMT); sent as full ISO times.
@@ -121,15 +119,12 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
                     ...(!isEditMode && forUserId ? { adminId: forUserId } : {}),
               });
               
+              // Wait for the save: success is only shown once the server accepted it.
               if (isEditMode) {
-                  editMutation.mutate({
-                    data: newFormData,
-                  });
-                } else {
-                  createMutation.mutate({
-                    data: newFormData,
-                  });
-                }
+                await editMutation.mutateAsync({ data: newFormData } as any);
+              } else {
+                await createMutation.mutateAsync({ data: newFormData } as any);
+              }
               setSubmitSuccess(true);
               setTimeout(() => {
                 if (!isEditMode && forUserId) {
@@ -140,7 +135,7 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
               }, 2000)
         
             } catch (err) {
-              console.error(err);
+              setErrorMessage(toUserMessage(err));
             } finally {
               setIsSubmitting(false);
             }
@@ -636,6 +631,12 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
       
                           </div>
       
+                          {errorMessage && (
+                            <div role="alert" className="px-6 py-3 bg-red-950/20 border-t border-red-900/30 text-red-400 text-xs flex items-start gap-2">
+                              <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" /> {errorMessage}
+                            </div>
+                          )}
+
                           {/* Form Submission Action Footer */}
                           <div className="bg-[#0a192a]/50 border-t border-zinc-800 px-6 py-4 flex justify-end items-center gap-3">
                             <FormCancelButton fallback={"/admin/elections"} disabled={isSubmitting} />
@@ -647,10 +648,10 @@ export default function ElectionAdminForm({ data, forUserId, forUserName }: any)
                               {isSubmitting ? (
                                 <>
                                   <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                                  Deploying...
+                                  {isEditMode ? "Saving..." : "Deploying..."}
                                 </>
                               ) : (
-                                "Deploy Election"
+                                isEditMode ? "Save Election" : "Deploy Election"
                               )}
                             </button>
                           </div>
