@@ -199,7 +199,7 @@ export default function AuthElection({ data }: any) {
           <div className="relative grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[calc(1.75rem-2px)] bg-[#0c1d33] min-[64rem]:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         {/* Election details */}
         <section className="bg-linear-to-br from-purple-600/15 via-transparent to-emerald-500/[0.06] p-6 [border-top:1px_solid_rgba(255,255,255,0.08)] min-[40rem]:p-8 min-[64rem]:p-10 min-[64rem]:[border-top:0] min-[64rem]:[border-right:1px_solid_rgba(255,255,255,0.08)]">
-          <div className="flex gap-4 [flex-direction:row] [align-items:center] min-[64rem]:gap-6 min-[64rem]:[flex-direction:column] min-[64rem]:[align-items:flex-start]">
+          <div className="flex gap-4 text-center [flex-direction:column] [align-items:center] min-[64rem]:gap-5">
             <div className="relative shrink-0">
               <div aria-hidden className="absolute -inset-1 rounded-[1.6rem] bg-linear-to-br from-purple-500/60 via-purple-500/10 to-emerald-400/40 blur-sm" />
               {data?.imageUrl ? (
@@ -216,14 +216,14 @@ export default function AuthElection({ data }: any) {
             </div>
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-purple-300">{data?.tag?.replaceAll('-', ' ')}</p>
-              <h1 style={{ fontFamily: "'Fraunces', serif" }} className="mt-1.5 text-2xl font-medium leading-tight tracking-tight text-balance min-[40rem]:text-3xl min-[64rem]:text-4xl">
+              <h1 style={{ fontFamily: "'Fraunces', serif" }} className="mt-1.5 text-[1.25rem] font-medium leading-snug tracking-tight text-balance min-[40rem]:text-[1.5rem] min-[64rem]:text-[1.375rem]">
                 {data?.title}
               </h1>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 ${look.chip}`}>
+          <div className="mt-5 flex flex-wrap items-center gap-2 [justify-content:space-between]">
+            <span className={`inline-flex items-center gap-2 rounded-full px-[0.625rem] py-1.5 text-xs font-semibold ring-1 min-[40rem]:px-[0.75rem] ${look.chip}`}>
               <span className="relative flex h-2 w-2">
                 {phase === 'live' && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${look.dot}`} />}
                 <span className={`relative inline-flex h-2 w-2 rounded-full ${look.dot}`} />
@@ -231,7 +231,7 @@ export default function AuthElection({ data }: any) {
               {look.label}
             </span>
             {countdown && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-white/75 ring-1 ring-white/10" suppressHydrationWarning>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-[0.625rem] py-1.5 text-xs font-medium text-white/75 ring-1 ring-white/10 min-[40rem]:px-[0.75rem]" suppressHydrationWarning>
                 <TimerReset className="h-3.5 w-3.5" /> {countdown}
               </span>
             )}
@@ -243,12 +243,14 @@ export default function AuthElection({ data }: any) {
               <div className="flex items-center justify-between gap-4 text-xs">
                 <div>
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Opens</p>
-                  <p className="mt-0.5 text-sm font-semibold">{start ? moment(start).format('D MMM YYYY, HH:mm') : 'Any time'}</p>
+                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{start ? moment(start).format('D MMM YYYY') : 'Any time'}</p>
+                  {start && <p className="text-white/55">{moment(start).format('HH:mm')}</p>}
                 </div>
                 <CalendarClock className="h-5 w-5 shrink-0 text-purple-300" />
                 <div className="text-right">
                   <p className="font-semibold uppercase tracking-[0.14em] text-white/40">Closes</p>
-                  <p className="mt-0.5 text-sm font-semibold">{end ? moment(end).format('D MMM YYYY, HH:mm') : 'No end set'}</p>
+                  <p className="mt-0.5 whitespace-nowrap text-sm font-semibold">{end ? moment(end).format('D MMM YYYY') : 'No end set'}</p>
+                  {end && <p className="text-white/55">{moment(end).format('HH:mm')}</p>}
                 </div>
               </div>
               {progress !== null && (
@@ -263,7 +265,7 @@ export default function AuthElection({ data }: any) {
           )}
 
           {/* Trust points */}
-          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55">
+          <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs text-white/55 [justify-content:space-between]">
             <li className="inline-flex items-center gap-1.5"><EyeOff className="h-4 w-4 text-purple-300" /> Choices kept secret</li>
             <li className="inline-flex items-center gap-1.5"><FileSignature className="h-4 w-4 text-purple-300" /> Digitally signed ballots</li>
           </ul>
@@ -279,8 +281,8 @@ export default function AuthElection({ data }: any) {
                     {data?.imageUrl && <img src={data.imageUrl} alt="" className="size-[2rem] shrink-0 rounded-lg bg-white object-contain p-0.5" />}
                     <span className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-purple-300">{data?.title}</span>
                   </p>
-                  <h2 className="text-xl font-bold tracking-tight">{codeSentTo ? 'Enter your code' : 'Voter sign-in'}</h2>
-                  <p className="mt-1 text-sm leading-relaxed text-white/55">{methodText}</p>
+                  <h2 className="text-[1.5rem] font-bold leading-tight tracking-tight min-[64rem]:text-[1.25rem]">{codeSentTo ? 'Enter your code' : 'Voter sign-in'}</h2>
+                  <p className="mt-1.5 text-[0.9375rem] leading-relaxed text-white/60 min-[64rem]:text-[0.875rem]">{methodText}</p>
                 </div>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-500/15 text-purple-300 ring-1 ring-purple-400/20">
                   {mode === 'google' ? <Vote className="h-5 w-5" /> : codeSentTo ? <MessageSquareText className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
@@ -389,7 +391,7 @@ export default function AuthElection({ data }: any) {
                         value={form.otp}
                         onChange={set('otp')}
                         placeholder="Enter your code"
-                        className={`${INPUT} font-mono text-base tracking-[0.3em] uppercase placeholder:tracking-normal placeholder:normal-case`}
+                        className={`${INPUT} font-mono text-[1rem]! tracking-[0.3em] uppercase placeholder:tracking-normal placeholder:normal-case`}
                       />
                     </Field>
                   )}
@@ -397,7 +399,7 @@ export default function AuthElection({ data }: any) {
                   <button
                     type="submit"
                     disabled={loading || isElectionUnavailable}
-                    className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-[#E3F09B] px-5 py-3.5 text-sm font-bold text-[#131313] shadow-[0_10px_30px_-10px_rgba(227,240,155,0.6)] transition-all hover:bg-[#c0ff14] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                    className="group flex w-full items-center justify-center gap-2 rounded-2xl bg-[#E3F09B] px-5 py-3.5 text-[0.9375rem] font-bold min-[64rem]:text-[0.875rem] text-[#131313] shadow-[0_10px_30px_-10px_rgba(227,240,155,0.6)] transition-all hover:bg-[#c0ff14] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
                   >
                     {loading ? (
                       <>
@@ -466,12 +468,12 @@ export default function AuthElection({ data }: any) {
 }
 
 const INPUT =
-  'block w-full rounded-2xl border border-white/10 bg-white/[0.05] py-3.5 pl-11 pr-4 text-sm text-white placeholder:text-white/30 transition-colors focus:border-purple-400/70 focus:bg-white/[0.07] focus:outline-none focus:ring-4 focus:ring-purple-500/15 disabled:cursor-not-allowed disabled:opacity-50';
+  'block w-full rounded-2xl border border-white/10 bg-white/[0.05] py-3.5 pl-11 pr-4 text-[1rem] text-white min-[64rem]:text-[0.875rem] placeholder:text-white/30 transition-colors focus:border-purple-400/70 focus:bg-white/[0.07] focus:outline-none focus:ring-4 focus:ring-purple-500/15 disabled:cursor-not-allowed disabled:opacity-50';
 
 function Field({ id, label, icon: Icon, children }: { id: string; label: string; icon: React.ComponentType<{ className?: string }>; children: React.ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-xs font-semibold text-white/60">{label}</label>
+      <label htmlFor={id} className="mb-1.5 block text-[0.8125rem] font-semibold text-white/65 min-[64rem]:text-[0.75rem]">{label}</label>
       <div className="relative">
         <Icon className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
         {children}
