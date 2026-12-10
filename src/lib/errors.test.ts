@@ -46,3 +46,16 @@ describe('authErrorMessage', () => {
     expect(authErrorMessage({}, 'Fallback.')).toBe('Fallback.')
   })
 })
+
+describe('nominee invite messages reach organisers as written', () => {
+  it('does not hide the access-code setup and SMS messages', () => {
+    const key = "Access codes aren't set up on this server yet (its code key is missing or invalid). Please ask the platform admin to fix the server's settings, then try again."
+    const sms = "The SMS couldn't be sent just now. The access code and link above still work: copy them, or use WhatsApp, to share them by hand."
+    for (const m of [key, sms]) {
+      expect(isInternalError(new Error(m))).toBe(false)
+      expect(friendlyMessage(new Error(m))).toBe(m)
+    }
+    // ...while the raw configuration error stays hidden.
+    expect(isInternalError(new Error('VOTER_TOKEN_KEY is not configured. Generate one with `openssl rand -base64 32`.'))).toBe(true)
+  })
+})

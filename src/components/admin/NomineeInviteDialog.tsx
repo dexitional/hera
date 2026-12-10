@@ -14,6 +14,8 @@ type InviteResult = {
   sentTo: string | null
   hasPhone: boolean
   activated: boolean
+  /** The old code couldn't be read with the server's current key, so a new one was made. */
+  replacedUnreadable?: boolean
 }
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -102,6 +104,11 @@ export function NomineeInviteDialog({ target, onClose }: { target: InviteTarget 
 
           {result && (
             <div className="mt-4 space-y-3">
+              {result.replacedUnreadable && (
+                <p role="status" className="rounded-md border border-amber-900/40 bg-amber-950/20 px-3 py-2 text-[11px] text-amber-200" data-replaced-note>
+                  The nominee's previous code couldn't be read any more (the server's code key was changed), so this new code was made. Share it with them: the old one no longer works.
+                </p>
+              )}
               {result.activated && (
                 <p className="rounded-md border border-emerald-900/40 bg-emerald-950/20 px-3 py-2 text-[11px] text-emerald-300">
                   This nominee has already signed in and completed their profile.

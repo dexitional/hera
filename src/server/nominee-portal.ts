@@ -1,13 +1,13 @@
 import { createServerFn } from '@tanstack/react-start';
 import { currentCycleFor, cycleLabel } from '#/lib/event-types';
 import { getRequest } from '@tanstack/react-start/server';
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, sql } from 'drizzle-orm';
 import { db } from '../db';
 import { categories, contestants, events, nomineeAccess } from '../db/schema';
 import { authMiddleware } from '#/middleware/authMiddleware';
 import { arcjetMiddleware } from '#/middleware/arcjetMiddleware';
 import { assertContestantAccess, assertEventAccess } from './access-control';
-import { decryptToken, encryptToken, hashToken, safeEqual } from './voter-token';
+import { decryptToken, encryptToken, hashToken, safeEqual, tokenKeyProblem } from './voter-token';
 import {
   canonicalCode, clearCodeSignInFailures, clearNomineeSession, currentNominee, generateNomineeCode, isCodeSignInThrottled,
   issueNomineeSession, NOMINEE_CODE_LENGTH, recordCodeSignInFailure, requireNominee,
@@ -47,6 +47,10 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
     const contestantId = data?.contestantId;
     const action = data?.action === 'sms' || data?.action === 'reset' ? data.action : 'prepare';
     await assertContestantAccess(admin, contestantId);
+    // Codes are hashed and encrypted with VOTER_TOKEN_KEY: say plainly when
+    // the server is missing it, instead of a generic error.
+    const keyProblem = tokenKeyProblem();
+    if (keyProblem) throw new Error(keyProblem);
 
     const [row] = await db
       .select({
@@ -65,7 +69,34 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
     if (!row) throw new Error("We couldn't find that nominee. They may have been removed, or you may not have access to them.");
     if (action === 'sms' && !row.phone) throw new Error('Add a phone number to this nominee before sending an invite.');
 
-    let code = row.access?.codeEnc ? decryptToken(row.access.codeEnc) : null;
+    let code: string | null = null;
+    // True when the stored code couldn't be read with the current key (the
+    // key was changed since it was made); that code can't sign in either, so
+    // a new one is issued below.
+    let replacedUnreadable = false;
+    if (row.access?.codeEnc && action !== 'reset') {
+      try {
+        code = decryptToken(row.access.codeEnc);
+      } catch (err: any) {
+        console.error(`[nominee invite] stored code for ${contestantId} can't be read (${err?.message}); issuing a new one`);
+        // Replace it only if it's still the unreadable one: when two requests
+        // arrive together, the second reads the code the first just made
+        // instead of overwriting it.
+        const candidate = generateNomineeCode();
+        const replaced = await db
+          .update(nomineeAccess)
+          .set({ codeHash: hashToken(candidate), codeEnc: encryptToken(candidate) })
+          .where(and(eq(nomineeAccess.contestantId, contestantId), eq(nomineeAccess.codeEnc, row.access.codeEnc)))
+          .returning({ contestantId: nomineeAccess.contestantId });
+        if (replaced.length) {
+          code = candidate;
+        } else {
+          const [now] = await db.select({ codeEnc: nomineeAccess.codeEnc }).from(nomineeAccess).where(eq(nomineeAccess.contestantId, contestantId));
+          code = now ? decryptToken(now.codeEnc) : null;
+        }
+        replacedUnreadable = true;
+      }
+    }
     if (!code || action === 'reset') {
       // Retry on the (astronomically unlikely) code collision.
       for (let attempt = 0; ; attempt++) {
@@ -91,11 +122,16 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
       const { smsAvailable } = await import('./sms-gateway');
       if (!smsAvailable()) throw new Error('SMS is not configured on this server. Copy the link and share it instead.');
       const { sendSms } = await import('./sms');
-      await sendSms(
-        toSmsRecipient(row.phone!),
-        `Heravote: Hi ${row.name}, you're a nominee ${row.categoryIsDefault ? 'in' : `for ${row.categoryName} in`} ${row.eventTitle}. ` +
-          `Sign in and follow your votes at ${link} . Your access code: ${code}. Keep it private: it is your password.`,
-      );
+      try {
+        await sendSms(
+          toSmsRecipient(row.phone!),
+          `Heravote: Hi ${row.name}, you're a nominee ${row.categoryIsDefault ? 'in' : `for ${row.categoryName} in`} ${row.eventTitle}. ` +
+            `Sign in and follow your votes at ${link} . Your access code: ${code}. Keep it private: it is your password.`,
+        );
+      } catch (err: any) {
+        console.error(`[nominee invite] SMS to ${maskPhone(row.phone)} failed:`, err?.message);
+        throw new Error("The SMS couldn't be sent just now. The access code and link above still work: copy them, or use WhatsApp, to share them by hand.");
+      }
       smsSent = true;
       await db
         .update(nomineeAccess)
@@ -111,6 +147,7 @@ export const nomineeInviteFn = createServerFn({ method: 'POST' })
       hasPhone: Boolean(row.phone),
       activated: Boolean(row.access?.activatedAt),
       nomineeName: row.name,
+      replacedUnreadable,
     };
   });
 
