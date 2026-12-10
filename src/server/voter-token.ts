@@ -47,6 +47,21 @@ function keys() {
   return cachedKeys;
 }
 
+/**
+ * Why access codes can't be made or read on this server (the key is missing
+ * or too short), worded for the people who see it, or null when it's fine.
+ * The real cause goes to the server log.
+ */
+export function tokenKeyProblem(): string | null {
+  try {
+    keys();
+    return null;
+  } catch (err: any) {
+    console.error('[voter-token]', err?.message);
+    return "Access codes aren't set up on this server yet (its code key is missing or invalid). Please ask the platform admin to fix the server's settings, then try again.";
+  }
+}
+
 /** Key for signing ballot session cookies (see voter-auth.ts). */
 export function ballotSessionKey(): Buffer {
   return keys().session;
