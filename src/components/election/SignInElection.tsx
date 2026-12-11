@@ -20,7 +20,7 @@ export default function SignInElection() {
 
                 <div className="grid grid-cols-1 gap-4 mb-8">
                   {/* Secure Access Card */}
-                  <div className="rounded-3xl bg-[#6d28d9]/5 p-6 flex items-center gap-4 border border-[#6d28d9]/10">
+                  <div className="rounded-3xl bg-purple-700/5 p-6 flex items-center gap-4 border border-purple-700/10">
                     <Shield className="w-8 h-8 text-purple-400 shrink-0" />
                     <div>
                       <h3 className="text-lg font-bold text-white">secure access</h3>
@@ -38,7 +38,7 @@ export default function SignInElection() {
                   </div>
 
                   {/* Real-time Tracking Card */}
-                  <div className="rounded-3xl bg-[#6d28d9]/5 p-6 flex items-center gap-4 border border-[#6d28d9]/10">
+                  <div className="rounded-3xl bg-purple-700/5 p-6 flex items-center gap-4 border border-purple-700/10">
                     <BarChart3 className="w-8 h-8 text-purple-400 shrink-0" />
                     <div>
                       <h3 className="text-lg font-bold text-white">real-time tracking</h3>

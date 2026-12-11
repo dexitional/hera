@@ -184,7 +184,7 @@ function ElectionCard({ election: e, now, index }: { election: PublicElection; n
       className={`group relative flex flex-col overflow-hidden rounded-3xl border bg-linear-to-b from-slate-600/15 to-slate-900/20 shadow-lg backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 animate-in fade-in slide-in-from-bottom-2 fill-mode-both ${look.ring}`}
     >
       {/* Cover */}
-      <div className="relative h-[14rem] sm:h-[17rem] w-full overflow-hidden bg-linear-to-br from-[#6d28d9]/40 via-slate-700/30 to-[#0d1f36]">
+      <div className="relative h-[14rem] sm:h-[17rem] w-full overflow-hidden bg-linear-to-br from-purple-700/40 via-slate-700/30 to-[#0d1f36]">
         {e.imageUrl ? (
           <img
             src={e.imageUrl}

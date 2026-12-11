@@ -186,7 +186,7 @@ function BrandKitCard({ eventId, studio }: { eventId: string; studio: Studio }) 
               </label>
               <label className="space-y-1.5 sm:col-span-2">
                 <span className={label}>Brand colours (optional)</span>
-                <input value={colors} onChange={(e) => setColors(e.target.value)} maxLength={120} placeholder="e.g. gold and deep purple, or #6d28d9, #f5c542" className={input} />
+                <input value={colors} onChange={(e) => setColors(e.target.value)} maxLength={120} placeholder="e.g. gold and deep green, or #67691a, #f5c542" className={input} />
               </label>
             </div>
           </div>

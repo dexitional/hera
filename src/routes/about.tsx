@@ -19,7 +19,7 @@ function About() {
           </div>
           <div className="relative" style={{ opacity: 1, transform: "none" }}>
             <div className="grid grid-cols-1 gap-6">
-              <div className="rounded-3xl mt-15 bg-[#6d28d9]/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-center gap-4">
+              <div className="rounded-3xl mt-15 bg-purple-700/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-purple-600 flex items-center justify-center flex-shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-rocket w-6 h-6 text-white"><path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3"></path><path d="M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3"></path><path d="M14 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path></svg>
                 </div>
@@ -37,7 +37,7 @@ function About() {
                   <p className="text-sm text-zinc-300">Serving capable institutions across Ghana and Africa.</p>
                 </div>
               </div>
-              <div className="rounded-3xl bg-[#6d28d9]/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-center gap-4">
+              <div className="rounded-3xl bg-purple-700/30 p-6 sm:p-8 flex flex-col sm:flex-row items-center sm:items-center gap-4">
                 <div className="w-12 h-12 rounded-xl bg-purple-600 flex items-center justify-center flex-shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-shield w-6 h-6 text-white"><path d="M12 3a12 12 0 0 0 8.5 3a12 12 0 0 1 -8.5 15a12 12 0 0 1 -8.5 -15a12 12 0 0 0 8.5 -3"></path></svg>
                 </div>
@@ -56,7 +56,7 @@ function About() {
           <h2 className="text-3xl font-extrabold mb-10 text-white">Our Core Values</h2>
         </div>
         <div className="grid md:grid-cols-3 gap-8">
-          <div className="rounded-3xl bg-[#6d28d9]/30 p-10 flex flex-col items-center justify-center gap-4 shadow-md" style={{ opacity: 1, transform: "none" }}>
+          <div className="rounded-3xl bg-purple-700/30 p-10 flex flex-col items-center justify-center gap-4 shadow-md" style={{ opacity: 1, transform: "none" }}>
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-rocket w-12 h-12 text-purple-400"><path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3"></path><path d="M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3"></path><path d="M14 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"></path></svg>
             <h3 className="text-xl font-bold text-white text-center">Innovation</h3>
             <p className="text-base text-zinc-200 text-center">Constantly pushing boundaries to create better solutions for democratic participation</p>
@@ -66,7 +66,7 @@ function About() {
             <h3 className="text-xl font-bold text-white text-center">Community</h3>
             <p className="text-base text-zinc-200 text-center">Building strong relationships with our users and voting partners</p>
           </div>
-          <div className="rounded-3xl bg-[#6d28d9]/30 p-10 flex flex-col items-center justify-center gap-4 shadow-md" style={{ opacity: 1, transform: "none" }}>
+          <div className="rounded-3xl bg-purple-700/30 p-10 flex flex-col items-center justify-center gap-4 shadow-md" style={{ opacity: 1, transform: "none" }}>
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-chart-line w-12 h-12 text-purple-400"><path d="M4 19l16 0"></path><path d="M4 15l4 -6l4 2l4 -5l4 4"></path></svg>
             <h3 className="text-xl font-bold text-white text-center">Excellence</h3>
             <p className="text-base text-zinc-200 text-center">Committed to delivering the highest quality voting experience</p>
@@ -81,7 +81,7 @@ function About() {
             <h3 className="text-xl font-extrabold text-white mb-2">secure &amp; transparent</h3>
             <p className="text-base text-zinc-200">Built-in security features ensure voting integrity with payment verification, anti-fraud measures, and transparent result tracking. Every vote counts.</p>
           </div>
-          <div className="rounded-3xl bg-[#6d28d9]/30 p-10 flex flex-col gap-3 shadow-md">
+          <div className="rounded-3xl bg-purple-700/30 p-10 flex flex-col gap-3 shadow-md">
             <h3 className="text-xl font-extrabold text-white mb-2">flexible &amp; scalable</h3>
             <p className="text-base text-zinc-200">From small team awards to large-scale competitions. Support for multiple categories, unlimited nominees, and concurrent voting events.</p>
           </div>

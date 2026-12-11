@@ -105,7 +105,7 @@ function RouteComponent() {
 
               <div className="grid grid-cols-1 gap-4 mb-8 max-lg:order-3!">
                 {/* Easy Registration */}
-                <div className="rounded-3xl bg-[#6d28d9]/8 p-6 flex items-center gap-4">
+                <div className="rounded-3xl bg-purple-700/8 p-6 flex items-center gap-4">
                   <UserPlus className="w-8 h-8 text-purple-400 shrink-0" />
                   <div>
                     <h3 className="text-lg font-bold text-white">Corporate Governance</h3>
@@ -123,7 +123,7 @@ function RouteComponent() {
                 </div>
 
                 {/* Secure Platform */}
-                <div className="rounded-3xl bg-[#6d28d9]/8 p-6 flex items-center gap-4">
+                <div className="rounded-3xl bg-purple-700/8 p-6 flex items-center gap-4">
                   <Shield className="w-8 h-8 text-purple-400 shrink-0" />
                   <div>
                     <h3 className="text-lg font-bold text-white">Event Organizers:</h3>

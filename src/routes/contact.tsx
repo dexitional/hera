@@ -83,7 +83,7 @@ function RouteComponent() {
           </p>
         </div>
         <div className="grid md:grid-cols-2 gap-8">
-          <div className="rounded-3xl bg-[#6d28d9]/20 p-8 shadow-md">
+          <div className="rounded-3xl bg-purple-700/20 p-8 shadow-md">
             <h3 className="text-lg font-bold text-white mb-3">How do I set up a voting event?</h3>
             <p className="text-zinc-300 text-sm">
               Setting up a voting event is simple! Just sign up for an account, create your event, add categories and nominees, and you're ready to go.
@@ -101,7 +101,7 @@ function RouteComponent() {
               We use enterprise-grade security with payment verification, fraud prevention, and transparent result tracking to ensure every vote counts.
             </p>
           </div>
-          <div className="rounded-3xl bg-[#6d28d9]/20 p-8 shadow-md">
+          <div className="rounded-3xl bg-purple-700/20 p-8 shadow-md">
             <h3 className="text-lg font-bold text-white mb-3">What payment methods are accepted?</h3>
             <p className="text-zinc-300 text-sm">
               We support various payment methods including mobile money, bank transfers, and credit cards for voting fees.
