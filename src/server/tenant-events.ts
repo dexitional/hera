@@ -727,12 +727,14 @@ export const getContestantsFn = createServerFn({ method: 'GET' })
     const pageSize = Math.max(Number(data?.pageSize) || 15, 1);
     const searchQuery = (data?.searchQuery || '').trim();
     const categoryFilter = data?.categoryFilter || 'ALL';
-    // Sorted by category (then the nominee's order and name), or by code.
-    const sortBy = data?.sortBy === 'code' ? 'code' : 'category';
+    // Sorted by category (then the nominee's order and name), name or code.
+    const sortBy = data?.sortBy === 'code' || data?.sortBy === 'name' ? data.sortBy : 'category';
     const dir = data?.sortDir === 'desc' ? desc : asc;
     const orderBy = sortBy === 'code'
       ? [dir(contestants.code), asc(contestants.id)]
-      : [dir(categories.name), asc(contestants.order), asc(contestants.name), asc(contestants.id)];
+      : sortBy === 'name'
+        ? [dir(sql`lower(${contestants.name})`), asc(contestants.id)]
+        : [dir(categories.name), asc(contestants.order), asc(contestants.name), asc(contestants.id)];
 
     const limitValue = pageSize;
     const offsetValue = (page - 1) * limitValue;
