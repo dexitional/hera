@@ -1,37 +1,47 @@
 import { Link } from "@tanstack/react-router";
+import {
+  Award, BadgeCheck, Briefcase, Building2, FileText, Info, LogIn, Mail, Newspaper,
+  ShieldCheck, ThumbsUp, Trophy, UserPlus, Vote, type LucideIcon,
+} from "lucide-react";
+
+type FooterLink = { label: string; to: string; icon: LucideIcon };
 
 // Link groups, laid out like a classic site footer: the brand on the left,
-// a column per group, and the legal links along the bottom.
-const GROUPS: { title: string; links: { label: string; to: string }[] }[] = [
+// a column per group, and the legal links along the bottom. Each heading
+// and link has an icon for what it leads to.
+const GROUPS: { title: string; icon: LucideIcon; links: FooterLink[] }[] = [
   {
     title: "Vote",
+    icon: ThumbsUp,
     links: [
-      { label: "Events voting", to: "/events" },
-      { label: "Elections voting", to: "/elections" },
-      { label: "Verify a vote", to: "/vote/verify" },
+      { label: "Events voting", to: "/events", icon: Trophy },
+      { label: "Elections voting", to: "/elections", icon: Vote },
+      { label: "Verify a vote", to: "/vote/verify", icon: BadgeCheck },
     ],
   },
   {
     title: "Organisers",
+    icon: Briefcase,
     links: [
-      { label: "Create an account", to: "/auth/signup" },
-      { label: "Sign in", to: "/auth/signin" },
-      { label: "Nominee portal", to: "/nominee-portal" },
+      { label: "Create an account", to: "/auth/signup", icon: UserPlus },
+      { label: "Sign in", to: "/auth/signin", icon: LogIn },
+      { label: "Nominee portal", to: "/nominee-portal", icon: Award },
     ],
   },
   {
     title: "Company",
+    icon: Building2,
     links: [
-      { label: "About us", to: "/about" },
-      { label: "Blog", to: "/blog" },
-      { label: "Contact us", to: "/contact" },
+      { label: "About us", to: "/about", icon: Info },
+      { label: "Blog", to: "/blog", icon: Newspaper },
+      { label: "Contact us", to: "/contact", icon: Mail },
     ],
   },
 ];
 
-const LEGAL = [
-  { label: "Privacy Policy", to: "/privacy" },
-  { label: "Terms of Service", to: "/terms" },
+const LEGAL: FooterLink[] = [
+  { label: "Privacy Policy", to: "/privacy", icon: ShieldCheck },
+  { label: "Terms of Service", to: "/terms", icon: FileText },
 ];
 
 export default function Footer() {
@@ -51,11 +61,15 @@ export default function Footer() {
 
           {GROUPS.map((group) => (
             <nav key={group.title} aria-label={group.title}>
-              <h2 className="text-sm font-bold text-white sm:text-base">{group.title}</h2>
+              <h2 className="flex items-center gap-2 text-sm font-bold text-white sm:text-base">
+                <group.icon className="h-4 w-4 shrink-0 text-purple-400" strokeWidth={2.5} aria-hidden="true" />
+                {group.title}
+              </h2>
               <ul className="mt-4 space-y-3 sm:mt-5 sm:space-y-4">
                 {group.links.map((link) => (
                   <li key={link.to}>
-                    <Link to={link.to as any} className="text-sm text-zinc-400 transition-colors hover:text-white sm:text-base">
+                    <Link to={link.to as any} className="group inline-flex items-center gap-2.5 text-sm text-zinc-400 transition-colors hover:text-white sm:text-base">
+                      <link.icon className="h-4 w-4 shrink-0 text-zinc-500 transition-colors group-hover:text-purple-400" strokeWidth={2.5} aria-hidden="true" />
                       {link.label}
                     </Link>
                   </li>
@@ -71,7 +85,10 @@ export default function Footer() {
             {LEGAL.map((link, i) => (
               <span key={link.to} className="flex items-center gap-2">
                 {i > 0 && <span aria-hidden="true" className="text-zinc-600">·</span>}
-                <Link to={link.to as any} className="text-zinc-300 transition-colors hover:text-white">{link.label}</Link>
+                <Link to={link.to as any} className="group inline-flex items-center gap-1.5 text-zinc-300 transition-colors hover:text-white">
+                  <link.icon className="h-3.5 w-3.5 shrink-0 text-zinc-500 transition-colors group-hover:text-purple-400" strokeWidth={2.5} aria-hidden="true" />
+                  {link.label}
+                </Link>
               </span>
             ))}
           </nav>
