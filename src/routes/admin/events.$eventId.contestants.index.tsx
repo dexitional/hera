@@ -75,6 +75,7 @@ function ContestantsDirectory() {
     code: r.contestants?.code,
     phone: r.contestants?.phone ?? null,
     categoryName: r.categories?.name,
+    categoryOff: r.categories?.isEnabled === false,
     invitedAt: r.access?.invitedAt ?? null,
     activatedAt: r.access?.activatedAt ?? null,
   }));
@@ -275,6 +276,9 @@ function ContestantsDirectory() {
                             <span className="w-fit font-medium text-zinc-300 text-xs bg-zinc-900 border border-zinc-800 px-2 py-1 rounded">
                               {contestant.categoryName}
                             </span>
+                          )}
+                          {withCategories && contestant.categoryOff && (
+                            <span className="mt-1 text-[10px] font-semibold text-zinc-500" title="This nominee's category is turned off, so they're hidden from the public pages and can't be voted for.">Category off · hidden from voters</span>
                           )}
                           <span className="text-[11px] text-zinc-500 font-mono mt-0.5">Order: #{contestant.order ?? '—'}</span>
                         </div>

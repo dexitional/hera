@@ -20,6 +20,7 @@ describe('transaction state', () => {
 
   it('explains why a payment is held', () => {
     expect(heldReasonText('event_closed')).toBe('Paid after voting closed')
+    expect(heldReasonText('category_off')).toBe('Paid after its category was turned off')
     expect(heldReasonText('nonsense')).toBe('Not counted')
   })
 })

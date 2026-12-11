@@ -5,16 +5,18 @@
 //
 //   paid      counted: its votes and revenue show everywhere
 //   pending   recorded by hand, not counted yet
-//   held      money received but not counted (voting had closed, or the
-//             amount didn't match): needs an admin to count it or refund it
+//   held      money received but not counted (voting had closed, the
+//             nominee's category was turned off, or the amount didn't
+//             match): needs an admin to count it or refund it
 //   refunded  refunded or charged back through Paystack: never counted again
 
-export const HELD_REASONS = ['event_closed', 'amount_mismatch'] as const
+export const HELD_REASONS = ['event_closed', 'amount_mismatch', 'category_off'] as const
 export type HeldReason = (typeof HELD_REASONS)[number]
 
 export const HELD_REASON_TEXT: Record<HeldReason, string> = {
   event_closed: 'Paid after voting closed',
   amount_mismatch: "Amount paid doesn't match the votes",
+  category_off: 'Paid after its category was turned off',
 }
 
 export const TX_STATES = ['paid', 'pending', 'held', 'refunded'] as const

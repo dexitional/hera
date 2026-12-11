@@ -133,6 +133,9 @@ export const categories = pgTable('categories', {
   // The hidden category holding every nominee of an event without categories
   // (pageants, reality shows). Never shown to voters or organisers.
   isDefault: boolean('is_default').default(false).notNull(),
+  // Turned off by the organiser: the category and its nominees are left off
+  // the public pages and can't be voted for (late payments are held).
+  isEnabled: boolean('is_enabled').default(true).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (t) => ({
   eventCodeUniq: unique().on(t.eventId, t.code),
@@ -231,7 +234,7 @@ export const eventTransactions = pgTable('event_transactions', {
   // A refunded or held payment is never counted (see lib/transaction-state.ts).
   refundedNotPaid: check('event_transactions_refunded_not_paid', sql`not (${t.payStatus} and ${t.refundedAt} is not null)`),
   heldNotPaid: check('event_transactions_held_not_paid', sql`not (${t.payStatus} and ${t.heldReason} is not null)`),
-  heldReasonValues: check('event_transactions_held_reason_values', sql`${t.heldReason} is null or ${t.heldReason} in ('event_closed', 'amount_mismatch')`),
+  heldReasonValues: check('event_transactions_held_reason_values', sql`${t.heldReason} is null or ${t.heldReason} in ('event_closed', 'amount_mismatch', 'category_off')`),
   voterPhoneIdx: index('trans_voter_phone_idx').on(t.payPhone),
   contestantVotesIdx: index('event_contestant_idx').on(t.contestantId),
   // Enforces idempotency at the DB level: a given Paystack reference can only ever

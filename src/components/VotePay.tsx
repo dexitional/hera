@@ -62,7 +62,7 @@ export default function VotePay({
     try {
       const status: any = await getVotingOpenFn({ data: nominee.id } as any);
       if (!status?.open) {
-        setErrorMessage('Voting for this event has closed. No payment was taken.');
+        setErrorMessage('Voting for this nominee has closed. No payment was taken.');
         setIsProcessing(false);
         return;
       }

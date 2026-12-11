@@ -77,12 +77,14 @@ export async function creditCardVote(params: CreditCardVoteParams): Promise<Cred
   const unitPrice = row.event.unitPrice ?? 0;
   const expectedAmount = unitPrice * Number(votes);
 
-  // The money arrived either way. When the votes can't be counted (voting was
-  // switched off while the voter was paying, or the amount is wrong) the
-  // payment is still recorded, as held, so it shows in the transaction list
-  // for the organiser to count or refund instead of disappearing.
+  // The money arrived either way. When the votes can't be counted (voting, or
+  // the nominee's category, was switched off while the voter was paying, or
+  // the amount is wrong) the payment is still recorded, as held, so it shows
+  // in the transaction list for the organiser to count or refund instead of
+  // disappearing.
   let held: HeldReason | null = null;
   if (!row.event.isActive) held = 'event_closed';
+  else if (!row.category.isEnabled) held = 'category_off';
   else if (!skipAmountCheck && amountKobo !== Math.round(expectedAmount * 100)) held = 'amount_mismatch';
   const payAmount = held && typeof amountKobo === 'number' ? amountKobo / 100 : expectedAmount;
 
