@@ -28,7 +28,7 @@ vi.mock('./session-store', () => ({
 }))
 
 import { initiateMomoCharge, submitMomoOtp } from '../paystack-momo'
-import { handleEventsVotingStep, resumePendingOtp } from './events-voting'
+import { handleEventsVotingStep, logOtpAge, resumePendingOtp } from './events-voting'
 import { releaseTransactionLock } from '../../middleware/idempotency'
 import { USSD_SCREEN_LIMIT } from '../../lib/momo-networks'
 
@@ -53,7 +53,7 @@ describe('USSD mobile money charge', () => {
     const step = await confirm()
     expect(step.continueSession).toBe(true)
     expect(step.message).toMatch(/Enter it to get your Telecel Cash prompt for GHS 5\.00/)
-    expect(step.nextState).toEqual(otpState)
+    expect(step.nextState).toEqual({ ...otpState, sentAt: expect.any(Number) })
   })
 
   it('submits the code and then tells the voter to approve the prompt', async () => {
@@ -134,7 +134,7 @@ describe('resuming a vote after the session drops', () => {
   it('keeps the charge by phone number when Paystack asks for a code', async () => {
     charge.mockResolvedValue({ reference: 'ref_1', status: 'send_otp', displayText: 'Please enter OTP' })
     const step = await confirm()
-    expect(pendingStore.get(phoneNumber)).toEqual(pendingOf)
+    expect(pendingStore.get(phoneNumber)).toEqual({ ...pendingOf, sentAt: expect.any(Number) })
     expect(step.message).toContain('Screen closed? Dial *928*330# again to enter it.')
   })
 
@@ -144,7 +144,7 @@ describe('resuming a vote after the session drops', () => {
     expect(step).toEqual({
       message: 'Pending vote: 5 votes for Ama Mensah\nGHS 5.00\n\nEnter the Paystack SMS code:\n0. Cancel & start over',
       continueSession: true,
-      nextState: otpState,
+      nextState: { ...otpState, resumed: true },
     })
   })
 
@@ -170,7 +170,7 @@ describe('resuming a vote after the session drops', () => {
     expect(pendingStore.get(phoneNumber).attempts).toBe(1)
     // Session dropped; the redial resumes with the attempt already counted.
     const resumed = await resumePendingOtp(phoneNumber)
-    expect(resumed!.nextState).toEqual(first.nextState)
+    expect(resumed!.nextState).toEqual({ ...first.nextState, resumed: true })
     const second = await handleEventsVotingStep({ state: resumed!.nextState!, latestInput: '222222', phoneNumber })
     expect(second.continueSession).toBe(false)
     expect(pendingStore.has(phoneNumber)).toBe(false)
@@ -193,5 +193,39 @@ describe('resuming a vote after the session drops', () => {
     charge.mockResolvedValue({ reference: 'ref_9', status: 'send_otp', displayText: '' })
     const ask = await handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 1000 }, latestInput: '1', phoneNumber })
     expect(ask.message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
+  })
+})
+
+describe('code-age logging', () => {
+  it('logs how old the code was, the network and the outcome, without the phone', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    submitOtp.mockResolvedValue({ reference: 'ref_1', status: 'send_otp', displayText: 'OTP has expired' })
+    const state = { ...otpState, sentAt: Date.now() - 95_000, resumed: true }
+    await handleEventsVotingStep({ state, latestInput: '123456', phoneNumber })
+    expect(info).toHaveBeenCalledTimes(1)
+    const line = String(info.mock.calls[0][0])
+    expect(line.startsWith('[ussd-otp-age] ')).toBe(true)
+    const entry = JSON.parse(line.slice('[ussd-otp-age] '.length))
+    expect(entry).toMatchObject({ network: 'vod', outcome: 'send_otp', attempt: 1, resumed: true, reason: 'OTP has expired', reference: 'ref_1' })
+    expect(entry.ageSec).toBeGreaterThanOrEqual(95)
+    expect(entry.ageSec).toBeLessThan(100)
+    expect(line).not.toContain('201234567')
+    info.mockRestore()
+  })
+
+  it('logs a null age for codes sent before sentAt existed', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    logOtpAge({ reference: 'ref_old', attempts: 0 }, 'mtn', 'pay_offline')
+    expect(JSON.parse(String(info.mock.calls[0][0]).slice(15))).toMatchObject({ ageSec: null, network: 'mtn', resumed: false })
+    info.mockRestore()
+  })
+
+  it('logs Paystack being unreachable as an error outcome', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    submitOtp.mockRejectedValue(new Error('network down'))
+    await handleEventsVotingStep({ state: { ...otpState, sentAt: Date.now() }, latestInput: '123456', phoneNumber })
+    expect(String(info.mock.calls[0][0])).toContain('"outcome":"error"')
+    vi.restoreAllMocks()
   })
 })

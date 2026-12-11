@@ -23,7 +23,8 @@ export type EventsVotingState =
   | { step: 'awaiting_votes'; code: string }
   | { step: 'awaiting_confirm'; code: string; voteCount: number }
   // Paystack texted the voter a code; submitting it triggers the MoMo prompt.
-  | { step: 'awaiting_otp'; reference: string; voteCount: number; totalAmount: number; attempts: number; nomineeName?: string };
+  // sentAt (ms) and resumed only feed the [ussd-otp-age] log in events-voting.ts.
+  | { step: 'awaiting_otp'; reference: string; voteCount: number; totalAmount: number; attempts: number; nomineeName?: string; sentAt?: number; resumed?: boolean };
 
 export type ElectionInviteState = { step: 'awaiting_username' };
 
