@@ -1,5 +1,6 @@
 // Ghana Mobile Money networks: which one a number is on, and how a voter
-// approves a payment on it. Shared by the USSD voting flow (server) and the
+// approves a payment on it. On any network Paystack may first text the voter
+// a code (charge status send_otp); the USSD flow asks for it when it does. Shared by the USSD voting flow (server) and the
 // "Vote via USSD" instructions (web), so both always say the same thing.
 // No server imports here -- this file ships to the browser.
 
@@ -22,8 +23,6 @@ export type MomoNetwork = {
   wallet: string;
   /** Number prefixes on this network, for the web instructions. */
   prefixes: string;
-  /** Paystack texts a code first, which unlocks the approval prompt. */
-  smsCodeFirst: boolean;
   /** The wallet's own USSD menu. */
   walletDial: string;
   /** Short USSD-screen hint for when the approval prompt doesn't show. */
@@ -41,9 +40,8 @@ export const MOMO_NETWORKS: Record<MomoProvider, MomoNetwork> = {
     network: 'MTN',
     wallet: 'MTN MoMo',
     prefixes: '024, 025, 053, 054, 055, 059',
-    smsCodeFirst: false,
     walletDial: '*170#',
-    noPromptUssd: 'No prompt? Dial *170#, 6 My Wallet, 3 My Approvals',
+    noPromptUssd: 'No prompt? *170# > 6 My Wallet > 3 My Approvals',
     noPromptSteps: [
       'Dial *170#',
       'Choose 6, My Wallet',
@@ -56,7 +54,6 @@ export const MOMO_NETWORKS: Record<MomoProvider, MomoNetwork> = {
     network: 'Telecel',
     wallet: 'Telecel Cash',
     prefixes: '020, 050',
-    smsCodeFirst: true,
     walletDial: '*110#',
     noPromptUssd: 'No prompt? Dial *110# for pending approvals',
     noPromptSteps: [
@@ -70,7 +67,6 @@ export const MOMO_NETWORKS: Record<MomoProvider, MomoNetwork> = {
     network: 'AirtelTigo',
     wallet: 'AT Money',
     prefixes: '026, 027, 056, 057',
-    smsCodeFirst: false,
     walletDial: '*110#',
     noPromptUssd: 'No prompt? Dial *110# for pending approvals',
     noPromptSteps: [

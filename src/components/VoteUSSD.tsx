@@ -15,6 +15,7 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
     `Enter the nominee code${nominee?.name ? ` for ${nominee.name}` : ""}: ${code}`,
     "Enter the number of votes you want to cast",
     "Check the total and choose 1. Confirm & pay",
+    "If Paystack texts you a code, enter it on the USSD screen",
     `Approve the ${net.wallet} prompt with your PIN (see below)`,
     "Wait for the SMS confirming your votes were counted",
   ];
@@ -85,9 +86,7 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
           </div>
           <div role="tabpanel" className="mt-3 space-y-2 text-sm text-zinc-300" data-network-panel={net.id}>
             <p className="text-xs text-zinc-500">{net.wallet} numbers start with {net.prefixes}.</p>
-            {net.smsCodeFirst && (
-              <p>Paystack first texts you a code. Enter it on the USSD screen to get the {net.wallet} prompt.</p>
-            )}
+            <p>Paystack may first text you a code. If it does, enter it on the USSD screen to get the {net.wallet} prompt. If the screen closes while you read the SMS, dial {USSD_SHORTCODE} again within 5 minutes to enter it.</p>
             <p>A payment prompt from {net.wallet} pops up on your phone. Enter your PIN to approve it.</p>
             <div className="rounded-lg bg-slate-800/30 p-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-purple-300">No prompt?</p>

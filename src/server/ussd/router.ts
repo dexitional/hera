@@ -1,5 +1,5 @@
 import { handleElectionInviteStep } from './election-invite';
-import { handleEventsVotingStep } from './events-voting';
+import { discardPendingOtp, handleEventsVotingStep, resumePendingOtp } from './events-voting';
 import { clearUssdSession, getUssdSession, setUssdSession, type UssdSessionState } from './session-store';
 import { USSD_SHORTCODE } from '../../lib/utils';
 import { momoNetworkFor } from '../../lib/momo-networks';
@@ -33,14 +33,14 @@ const MAIN_MENU_MESSAGE =
   '4. How to Vote\n';
 
 /**
- * Voting steps for the caller's own network: its wallet name, whether a
- * Paystack SMS code comes first (Telecel), and its approvals menu for when
- * the prompt doesn't show. Replying 1 starts a vote, 0 goes back.
+ * Voting steps for the caller's own network: its wallet name and its
+ * approvals menu for when the prompt doesn't show. Paystack can text a code
+ * before the prompt on any network, so step 3 applies to everyone.
+ * Replying 1 starts a vote, 0 goes back. Must fit one USSD screen.
  */
 export function howToVoteMessage(phoneNumber: string): string {
   const net = momoNetworkFor(phoneNumber);
-  const pay = net.smsCodeFirst ? `Enter SMS code, approve ${net.wallet} prompt` : `Approve ${net.wallet} prompt with PIN`;
-  return `How to vote:\n1. Enter nominee code\n2. Enter number of votes\n3. Confirm\n4. ${pay}\n${net.noPromptUssd}\n\n1. Vote now\n0. Back`;
+  return `How to vote:\n1. Enter nominee code\n2. Enter votes, confirm\n3. Enter SMS code if sent\n4. Approve ${net.wallet} prompt\n${net.noPromptUssd}\n\n1. Vote now\n0. Back`;
 }
 
 // Single entry point for every USSD session on the shortcode. Session step
@@ -75,6 +75,12 @@ export async function routeUssdSession(params: { sessionId: string; phoneNumber:
   // happened to be in `text` on this request is irrelevant/unreliable, so it's
   // intentionally ignored here.
   if (!session) {
+    // A charge from this phone still waiting for its Paystack code (the last
+    // session dropped, often because the voter opened the SMS app) comes
+    // first, whatever was dialed: enter the code, or 0 to start over.
+    const resumed = await resumePendingOtp(phoneNumber);
+    if (resumed) return persistAndFormat(sessionId, 'events_voting', resumed);
+
     // Dial shortcuts: *928*330*1# opens voting, *928*330*1*<nominee code>#
     // jumps straight to that nominee's vote count, *928*330*2# opens the
     // election invite service, *928*330*4# shows how to vote. Anything else
@@ -127,6 +133,11 @@ export async function routeUssdSession(params: { sessionId: string; phoneNumber:
   }
 
   if (session.service === 'events_voting') {
+    if (session.state.step === 'awaiting_otp' && latestInput === '0') {
+      await discardPendingOtp(phoneNumber);
+      await setUssdSession(sessionId, { service: 'main_menu' });
+      return `CON Vote cancelled. You have not been charged.\n\n${MAIN_MENU_MESSAGE}`;
+    }
     const result = await handleEventsVotingStep({ state: session.state, latestInput, phoneNumber });
     return persistAndFormat(sessionId, 'events_voting', result);
   }

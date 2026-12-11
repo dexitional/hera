@@ -35,14 +35,17 @@ describe('ussdDialFor', () => {
 describe('howToVoteMessage', () => {
   it('gives MTN voters the *170# approvals path', () => {
     const msg = howToVoteMessage('233241234567')
-    expect(msg).toContain('Approve MTN MoMo prompt with PIN')
-    expect(msg).toContain('*170#, 6 My Wallet, 3 My Approvals')
+    expect(msg).toContain('Approve MTN MoMo prompt')
+    expect(msg).toContain('*170# > 6 My Wallet > 3 My Approvals')
   })
-  it('tells Telecel voters about the SMS code first', () => {
-    expect(howToVoteMessage('0501234567')).toContain('Enter SMS code, approve Telecel Cash prompt')
+  it('mentions the Paystack SMS code on every network', () => {
+    for (const phone of ['0241234567', '0501234567', '0271234567']) {
+      expect(howToVoteMessage(phone)).toContain('3. Enter SMS code if sent')
+    }
   })
-  it('names AT Money for AirtelTigo voters', () => {
-    expect(howToVoteMessage('0271234567')).toContain('Approve AT Money prompt with PIN')
+  it('names each network\'s wallet', () => {
+    expect(howToVoteMessage('0501234567')).toContain('Approve Telecel Cash prompt')
+    expect(howToVoteMessage('0271234567')).toContain('Approve AT Money prompt')
   })
   it('fits one USSD screen on every network', () => {
     for (const phone of ['0241234567', '0501234567', '0271234567']) {

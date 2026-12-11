@@ -18,9 +18,18 @@ vi.mock('../../middleware/idempotency', () => ({
   releaseTransactionLock: vi.fn(async () => {}),
 }))
 vi.mock('../paystack-momo', () => ({ initiateMomoCharge: vi.fn(), submitMomoOtp: vi.fn() }))
+// In-memory stand-in for the phone-keyed pending-code store (Redis in the app).
+const pendingStore = new Map<string, any>()
+vi.mock('./session-store', () => ({
+  getPendingOtp: vi.fn(async (phone: string) => pendingStore.get(phone) ?? null),
+  setPendingOtp: vi.fn(async (phone: string, p: any) => { pendingStore.set(phone, p) }),
+  updatePendingOtp: vi.fn(async (phone: string, p: any) => { if (pendingStore.has(phone)) pendingStore.set(phone, p) }),
+  clearPendingOtp: vi.fn(async (phone: string) => { pendingStore.delete(phone) }),
+}))
 
 import { initiateMomoCharge, submitMomoOtp } from '../paystack-momo'
-import { handleEventsVotingStep } from './events-voting'
+import { handleEventsVotingStep, resumePendingOtp } from './events-voting'
+import { releaseTransactionLock } from '../../middleware/idempotency'
 import { USSD_SCREEN_LIMIT } from '../../lib/momo-networks'
 
 const charge = vi.mocked(initiateMomoCharge)
@@ -28,11 +37,14 @@ const submitOtp = vi.mocked(submitMomoOtp)
 const phoneNumber = '233201234567'
 const confirm = () =>
   handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 5 }, latestInput: '1', phoneNumber })
-const otpState = { step: 'awaiting_otp' as const, reference: 'ref_1', voteCount: 5, totalAmount: 5, attempts: 0 }
+const otpState = { step: 'awaiting_otp' as const, reference: 'ref_1', voteCount: 5, totalAmount: 5, attempts: 0, nomineeName: 'Ama Mensah' }
+const { step: _s, ...pendingOf } = otpState
 
 beforeEach(() => {
   charge.mockReset()
   submitOtp.mockReset()
+  pendingStore.clear()
+  vi.mocked(releaseTransactionLock).mockClear()
 })
 
 describe('USSD mobile money charge', () => {
@@ -92,7 +104,7 @@ describe('USSD mobile money charge', () => {
 
 describe('USSD messages per network', () => {
   const nets = [
-    { phone: '233241234567', wallet: 'MTN MoMo', hint: /Dial \*170#, 6 My Wallet, 3 My Approvals/ },
+    { phone: '233241234567', wallet: 'MTN MoMo', hint: /\*170# > 6 My Wallet > 3 My Approvals/ },
     { phone: '233501234567', wallet: 'Telecel Cash', hint: /Dial \*110#/ },
     { phone: '233271234567', wallet: 'AT Money', hint: /Dial \*110#/ },
   ]
@@ -115,5 +127,71 @@ describe('USSD messages per network', () => {
     const step = await handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 5 }, latestInput: '2', phoneNumber })
     expect(charge).not.toHaveBeenCalled()
     expect(step).toEqual({ message: 'Vote cancelled. You have not been charged.', continueSession: false })
+  })
+})
+
+describe('resuming a vote after the session drops', () => {
+  it('keeps the charge by phone number when Paystack asks for a code', async () => {
+    charge.mockResolvedValue({ reference: 'ref_1', status: 'send_otp', displayText: 'Please enter OTP' })
+    const step = await confirm()
+    expect(pendingStore.get(phoneNumber)).toEqual(pendingOf)
+    expect(step.message).toContain('Screen closed? Dial *928*330# again to enter it.')
+  })
+
+  it('offers the pending charge on the next dial', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    const step = await resumePendingOtp(phoneNumber)
+    expect(step).toEqual({
+      message: 'Pending vote: 5 votes for Ama Mensah\nGHS 5.00\n\nEnter the Paystack SMS code:\n0. Cancel & start over',
+      continueSession: true,
+      nextState: otpState,
+    })
+  })
+
+  it('offers nothing when no charge is pending', async () => {
+    expect(await resumePendingOtp(phoneNumber)).toBeNull()
+  })
+
+  it('submits a resumed code against the original charge and clears it', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    const resumed = await resumePendingOtp(phoneNumber)
+    submitOtp.mockResolvedValue({ reference: 'ref_1', status: 'pay_offline', displayText: 'Approve' })
+    const step = await handleEventsVotingStep({ state: resumed!.nextState!, latestInput: '123456', phoneNumber })
+    expect(submitOtp).toHaveBeenCalledWith('ref_1', '123456')
+    expect(charge).not.toHaveBeenCalled()
+    expect(step.message).toMatch(/^Approve the Telecel Cash prompt/)
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+  })
+
+  it('counts a wrong code across sessions, then drops the charge and lock', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    submitOtp.mockResolvedValue({ reference: 'ref_1', status: 'send_otp', displayText: 'Invalid OTP' })
+    const first = await handleEventsVotingStep({ state: otpState, latestInput: '111111', phoneNumber })
+    expect(pendingStore.get(phoneNumber).attempts).toBe(1)
+    // Session dropped; the redial resumes with the attempt already counted.
+    const resumed = await resumePendingOtp(phoneNumber)
+    expect(resumed!.nextState).toEqual(first.nextState)
+    const second = await handleEventsVotingStep({ state: resumed!.nextState!, latestInput: '222222', phoneNumber })
+    expect(second.continueSession).toBe(false)
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+    expect(releaseTransactionLock).toHaveBeenCalledWith(phoneNumber)
+  })
+
+  it('keeps the charge when Paystack can’t be reached, so the code can be retried', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    submitOtp.mockRejectedValue(new Error('network down'))
+    const step = await handleEventsVotingStep({ state: otpState, latestInput: '123456', phoneNumber })
+    expect(step.message).toBe('Could not check the code right now. Dial *928*330# again in a minute to enter it.')
+    expect(pendingStore.get(phoneNumber)).toEqual(pendingOf)
+  })
+
+  it('fits the code and resume screens on one USSD screen', async () => {
+    const longName = 'Nana Akosua Boatemaa Owusu-Ansah'
+    pendingStore.set(phoneNumber, { ...pendingOf, voteCount: 1000, totalAmount: 1000, nomineeName: longName })
+    const resumed = await resumePendingOtp(phoneNumber)
+    expect(resumed!.message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
+    charge.mockResolvedValue({ reference: 'ref_9', status: 'send_otp', displayText: '' })
+    const ask = await handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 1000 }, latestInput: '1', phoneNumber })
+    expect(ask.message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
   })
 })
