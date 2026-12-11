@@ -161,6 +161,7 @@ export async function handleEventsVotingStep(params: {
     }
     try {
       const result = await submitMomoOtp(state.reference, otp);
+      logOtpAge(state, net.id, result.status, result.displayText);
       if (result.status === 'send_otp') {
         if (state.attempts >= 1) {
           await drop();
@@ -174,6 +175,7 @@ export async function handleEventsVotingStep(params: {
     } catch (err: any) {
       // Left pending on purpose: the voter can redial and try the same code.
       console.error('USSD momo OTP submission failed:', err?.message);
+      logOtpAge(state, net.id, 'error', err?.message);
       return { message: `Could not check the code right now. Dial ${USSD_SHORTCODE} again in a minute to enter it.`, continueSession: false };
     }
   }
@@ -228,7 +230,7 @@ export async function handleEventsVotingStep(params: {
   // Paystack wants the code it just texted the voter before it asks the
   // network to send the approval prompt: keep the session open for it.
   if (charge.status === 'send_otp') {
-    const pending: PendingOtp = { reference: charge.reference, voteCount, totalAmount, attempts: 0, nomineeName: row.contestant.name };
+    const pending: PendingOtp = { reference: charge.reference, voteCount, totalAmount, attempts: 0, nomineeName: row.contestant.name, sentAt: Date.now() };
     await setPendingOtp(phoneNumber, pending);
     return {
       message: `Paystack has sent you a code by SMS.\nEnter it to get your ${net.wallet} prompt for GHS ${totalAmount.toFixed(2)}.\nScreen closed? Dial ${USSD_SHORTCODE} again to enter it.`,
@@ -252,8 +254,35 @@ export async function resumePendingOtp(phoneNumber: string): Promise<UssdStepRes
   return {
     message: `Pending vote: ${votesLabel(pending.voteCount)}${who}\nGHS ${pending.totalAmount.toFixed(2)}\n\nEnter the Paystack SMS code:\n0. Cancel & start over`,
     continueSession: true,
-    nextState: { step: 'awaiting_otp', ...pending },
+    nextState: { step: 'awaiting_otp', ...pending, resumed: true },
   };
+}
+
+/**
+ * One line per Paystack code submission, to learn how long a Mobile Money
+ * code stays valid (Paystack doesn't document it, and test mode never asks
+ * for one). Rejections whose age clusters above some point mark the expiry:
+ *   pm2 logs | grep ussd-otp-age
+ * outcome is Paystack's charge status ('send_otp' = code refused,
+ * 'pay_offline'/'pending' = accepted) or 'error' when Paystack couldn't be
+ * reached. Logs the network, never the phone number.
+ */
+export function logOtpAge(
+  state: { reference: string; attempts: number; sentAt?: number; resumed?: boolean },
+  network: string,
+  outcome: string,
+  reason?: string,
+): void {
+  const ageSec = state.sentAt ? Math.round((Date.now() - state.sentAt) / 1000) : null;
+  console.info(`[ussd-otp-age] ${JSON.stringify({
+    ageSec,
+    network,
+    outcome,
+    attempt: state.attempts + 1,
+    resumed: state.resumed === true,
+    reason: reason ? String(reason).slice(0, 120) : undefined,
+    reference: state.reference,
+  })}`);
 }
 
 /** Drops a charge still waiting for its code (voter chose to start over). */
