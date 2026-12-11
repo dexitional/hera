@@ -739,7 +739,12 @@ export const getContestantsFn = createServerFn({ method: 'GET' })
 
     const conditions: any = [eventOwnerScope(admin), eq(events.id, eventId)];
     if (searchQuery) {
-      conditions.push(ilike(contestants.name, `%${searchQuery}%`));
+      // By name, or by code (a leading "#" as the code is shown is ignored).
+      const code = searchQuery.replace(/^#/, '').trim();
+      conditions.push(or(
+        ilike(contestants.name, `%${searchQuery}%`),
+        ...(code ? [ilike(contestants.code, `%${code}%`)] : []),
+      ));
     }
     if (categoryFilter !== 'ALL') {
       conditions.push(eq(categories.name, categoryFilter));
