@@ -16,7 +16,7 @@ import { TableSkeleton } from "#/components/ui/skeleton";
 
 const CONTESTANTS_PAGE_SIZE = 15;
 
-type SortBy = "category" | "code";
+type SortBy = "name" | "category" | "code";
 type SortDir = "asc" | "desc";
 
 const contestantsQueryOptions = (params: {
@@ -226,8 +226,7 @@ function ContestantsDirectory() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-zinc-800/60 bg-zinc-900/20 text-zinc-400 text-[11px] font-bold uppercase tracking-wider select-none">
-                <th className="px-6 py-4">Contestant Identity</th>
-                {([["category", withCategories ? "Category" : "Order"], ["code", "Code"]] as const).map(([by, label]) => {
+                {([["name", "Contestant Identity"], ["category", withCategories ? "Category" : "Order"], ["code", "Code"]] as const).map(([by, label]) => {
                   const active = sort.by === by;
                   const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
                   return (
@@ -236,7 +235,7 @@ function ContestantsDirectory() {
                         type="button"
                         data-sort={by}
                         onClick={() => sortOn(by)}
-                        title={`Sort by ${label.toLowerCase()}${active ? (sort.dir === "asc" ? " (Z-A next)" : " (A-Z next)") : ""}`}
+                        title={`Sort by ${by === "name" ? "name" : label.toLowerCase()}${active ? (sort.dir === "asc" ? " (Z-A next)" : " (A-Z next)") : ""}`}
                         className={`inline-flex items-center gap-1.5 uppercase tracking-wider transition-colors hover:text-white ${active ? "text-white" : ""}`}
                       >
                         {label}
