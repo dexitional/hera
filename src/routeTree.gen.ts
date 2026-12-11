@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as TicketsRouteImport } from './routes/tickets'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as StoreRouteImport } from './routes/store'
 import { Route as StopRouteImport } from './routes/stop'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ElectionsRouteImport } from './routes/elections'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as AboutRouteImport } from './routes/about'
@@ -120,6 +122,11 @@ const TicketsRoute = TicketsRouteImport.update({
   path: '/tickets',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const StoreRoute = StoreRouteImport.update({
   id: '/store',
   path: '/store',
@@ -128,6 +135,11 @@ const StoreRoute = StoreRouteImport.update({
 const StopRoute = StopRouteImport.update({
   id: '/stop',
   path: '/stop',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ElectionsRoute = ElectionsRouteImport.update({
@@ -622,8 +634,10 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/privacy': typeof PrivacyRoute
   '/stop': typeof StopRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -717,8 +731,10 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/privacy': typeof PrivacyRoute
   '/stop': typeof StopRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -815,8 +831,10 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/elections': typeof ElectionsRoute
+  '/privacy': typeof PrivacyRoute
   '/stop': typeof StopRoute
   '/store': typeof StoreRoute
+  '/terms': typeof TermsRoute
   '/tickets': typeof TicketsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
@@ -914,8 +932,10 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/privacy'
     | '/stop'
     | '/store'
+    | '/terms'
     | '/tickets'
     | '/unsubscribe'
     | '/welcome'
@@ -1009,8 +1029,10 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/privacy'
     | '/stop'
     | '/store'
+    | '/terms'
     | '/tickets'
     | '/unsubscribe'
     | '/welcome'
@@ -1106,8 +1128,10 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/elections'
+    | '/privacy'
     | '/stop'
     | '/store'
+    | '/terms'
     | '/tickets'
     | '/unsubscribe'
     | '/welcome'
@@ -1204,8 +1228,10 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
   ElectionsRoute: typeof ElectionsRoute
+  PrivacyRoute: typeof PrivacyRoute
   StopRoute: typeof StopRoute
   StoreRoute: typeof StoreRoute
+  TermsRoute: typeof TermsRoute
   TicketsRoute: typeof TicketsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
@@ -1255,6 +1281,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TicketsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/store': {
       id: '/store'
       path: '/store'
@@ -1267,6 +1300,13 @@ declare module '@tanstack/react-router' {
       path: '/stop'
       fullPath: '/stop'
       preLoaderRoute: typeof StopRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/elections': {
@@ -2084,8 +2124,10 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
   ElectionsRoute: ElectionsRoute,
+  PrivacyRoute: PrivacyRoute,
   StopRoute: StopRoute,
   StoreRoute: StoreRoute,
+  TermsRoute: TermsRoute,
   TicketsRoute: TicketsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   WelcomeRoute: WelcomeRoute,
