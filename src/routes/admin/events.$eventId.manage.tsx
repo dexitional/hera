@@ -322,7 +322,7 @@ function ManageEventConsole() {
               <Link
                 to="/admin/events/$eventId/categories"
                 params={{ eventId: String(event.id) }}
-                className="inline-flex items-center justify-center w-10 h-8 rounded-lg border border-zinc-800 bg-[#0a192a]/50 text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
+                className="inline-flex items-center justify-center w-10 h-8 rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-md transition-colors"
                 title="Open Categories Directory"
               >
                 <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
@@ -362,7 +362,7 @@ function ManageEventConsole() {
               <Link
                 to="/admin/events/$eventId/contestants"
                 params={{ eventId: String(event.id) }}
-                className="inline-flex items-center justify-center w-10 h-8 rounded-lg border border-zinc-800 bg-[#0a192a]/50 text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
+                className="inline-flex items-center justify-center w-10 h-8 rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-md transition-colors"
                 title="Open Contestants Directory"
               >
                 <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
@@ -400,7 +400,7 @@ function ManageEventConsole() {
               <Link
                 to="/admin/events/$eventId/transactions"
                 params={{ eventId: String(event.id) }}
-                className="inline-flex items-center justify-center w-10 h-8 rounded-lg border border-zinc-800 bg-[#0a192a]/50 text-zinc-400 hover:text-white hover:bg-zinc-900 transition-colors"
+                className="inline-flex items-center justify-center w-10 h-8 rounded-lg bg-purple-600 hover:bg-purple-500 text-white shadow-md transition-colors"
                 title="Open Transactions Ledger"
               >
                 <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
