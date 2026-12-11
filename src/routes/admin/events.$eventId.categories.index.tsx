@@ -1,4 +1,4 @@
-import { deleteCategoryFn, getCategoriesFn } from "#/server/tenant-events";
+import { deleteCategoryFn, getCategoriesFn, updateCategoryEnabledFn } from "#/server/tenant-events";
 import {
   keepPreviousData,
   useMutation,
@@ -77,6 +77,7 @@ function CategoriesDirectory() {
     code: r.category?.code,
     eventTitle: r.event?.title,
     contestantsCount: r.contestantsCount,
+    isEnabled: r.category?.isEnabled !== false,
   }));
 
   const totalCount: number = data?.pagination?.totalCount ?? 0;
@@ -97,6 +98,15 @@ function CategoriesDirectory() {
     },
     onError: (error: any) => console.error(error.message),
   });
+
+  const [switchError, setSwitchError] = useState("");
+  const enabledMutation = useMutation({
+    mutationFn: (v: { categoryId: string; isEnabled: boolean }) => updateCategoryEnabledFn({ data: v } as any),
+    onMutate: () => setSwitchError(""),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["categories-admin"] }),
+    onError: (error: any) => setSwitchError(error?.message || "We couldn't change that category. Please try again."),
+  });
+  const pendingSwitch = enabledMutation.isPending ? enabledMutation.variables?.categoryId : null;
 
   const handleDeleteCategory = (id: any) => {
     if (
@@ -156,6 +166,10 @@ function CategoriesDirectory() {
         </div>
       </div>
 
+      {switchError && (
+        <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">{switchError}</p>
+      )}
+
       {/* ================= CATEGORIES TABLE DATA GRID ================= */}
       <div className="bg-[#0a192a]/50 rounded-xl border border-zinc-800 overflow-hidden shadow-2xl relative z-10">
         <div className="overflow-x-auto">
@@ -165,6 +179,7 @@ function CategoriesDirectory() {
                 <th className="px-6 py-4">Category Designation</th>
                 <th className="px-6 py-4">Interaction Code</th>
                 <th className="px-4 py-4 text-center">Contestants</th>
+                <th className="px-4 py-4 text-center">On public pages</th>
                 <th className="px-6 py-4 text-right">Action Overrides</th>
               </tr>
             </thead>
@@ -173,7 +188,8 @@ function CategoriesDirectory() {
                 categories.map((category: any) => (
                   <tr
                     key={category.id}
-                    className="hover:bg-zinc-900/20 transition-colors group"
+                    className={`hover:bg-zinc-900/20 transition-colors group ${category.isEnabled ? "" : "bg-zinc-900/30"}`}
+                    data-category-row={category.id}
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -181,8 +197,11 @@ function CategoriesDirectory() {
                           <FolderTree className="w-4 h-4 text-purple-400" />
                         </div>
                         <div className="flex flex-col">
-                          <span className="font-semibold text-white tracking-wide">
+                          <span className={`font-semibold tracking-wide ${category.isEnabled ? "text-white" : "text-zinc-400"}`}>
                             {category.name}
+                            {!category.isEnabled && (
+                              <span className="ml-2 align-middle rounded-full border border-zinc-700 bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Off</span>
+                            )}
                           </span>
                           <p className="text-xs text-zinc-500 mt-0.5 line-clamp-1 max-w-xs">
                             {category.description}
@@ -203,6 +222,27 @@ function CategoriesDirectory() {
                         <Users className="w-3 h-3 text-zinc-500" />
                         <span>{category?.contestantsCount}</span>
                       </div>
+                    </td>
+
+                    <td className="px-4 py-4 align-middle text-center">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={category.isEnabled}
+                        aria-label={`Show ${category.name} and its nominees on the public pages`}
+                        title={category.isEnabled
+                          ? "On: voters can see this category and vote for its nominees. Click to turn it off."
+                          : "Off: hidden from voters (web and USSD), and its nominees can't be voted for. Click to turn it on."}
+                        disabled={pendingSwitch === category.id}
+                        onClick={() => {
+                          const next = !category.isEnabled;
+                          if (!next && !confirm(`Turn off "${category.name}"?\n\nThe category and its ${category.contestantsCount ?? 0} nominee${category.contestantsCount === 1 ? "" : "s"} will be hidden from the public pages and USSD, and can't be voted for until you turn it back on. Nothing is deleted.`)) return;
+                          enabledMutation.mutate({ categoryId: String(category.id), isEnabled: next });
+                        }}
+                        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 ${category.isEnabled ? "bg-purple-600" : "bg-zinc-700"}`}
+                      >
+                        <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${category.isEnabled ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+                      </button>
                     </td>
 
                     <td className="px-6 py-4 align-middle text-right">
@@ -229,7 +269,7 @@ function CategoriesDirectory() {
               ) : (
                 <tr>
                   <td
-                    colSpan={4}
+                    colSpan={5}
                     className="text-center py-12 text-zinc-500 text-xs border border-dashed border-zinc-900 rounded-b-xl"
                   >
                     No categories found matching sorting parameters.

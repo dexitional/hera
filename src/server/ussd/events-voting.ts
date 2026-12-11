@@ -33,7 +33,7 @@ export async function resolveNomineeCode(input: string) {
     .from(contestants)
     .innerJoin(categories, eq(contestants.categoryId, categories.id))
     .innerJoin(events, eq(categories.eventId, events.id))
-    .where(and(like(contestants.code, `_${code}`), eq(events.isActive, true), eq(events.isPublic, true)))
+    .where(and(like(contestants.code, `_${code}`), eq(events.isActive, true), eq(events.isPublic, true), eq(categories.isEnabled, true)))
     .orderBy(asc(contestants.code))
     .limit(MAX_PICK + 1);
 }
@@ -56,7 +56,7 @@ async function lookupActiveContestant(code: string) {
     .from(contestants)
     .innerJoin(categories, eq(contestants.categoryId, categories.id))
     .innerJoin(events, eq(categories.eventId, events.id))
-    .where(and(eq(contestants.code, code), eq(events.isActive, true), eq(events.isPublic, true)));
+    .where(and(eq(contestants.code, code), eq(events.isActive, true), eq(events.isPublic, true), eq(categories.isEnabled, true)));
   return row ?? null;
 }
 

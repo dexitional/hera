@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the hand-run migrations 0027-0041 to a database that is not tracked by
+# Apply the hand-run migrations 0027-0042 to a database that is not tracked by
 # drizzle-kit (no rows in drizzle.__drizzle_migrations), skipping any that are
 # already in place. Each migration runs in its own transaction, so a failure
 # leaves that migration fully unapplied.
@@ -49,6 +49,7 @@ checks=(
   "0039_campaign_portions.sql|has_column campaigns portions"
   "0040_utc_timestamps.sql|all_utc"
   "0041_sms_portions.sql|has_column sms_broadcasts portions"
+  "0042_category_switch.sql|has_column categories is_enabled"
 )
 
 echo "database: $(q "select current_database() || ' on ' || coalesce(inet_server_addr()::text, 'local socket')")"

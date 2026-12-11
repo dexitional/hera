@@ -209,6 +209,10 @@ export const SERVER_FN_ACTIVITIES: Record<string, ServerFnActivity> = {
 
   createCategoryFn: { action: 'category.create', category: 'events', target: 'category', created: true, text: ({ t }) => `Created category${t}`, meta: (d) => ({ eventId: field(d, 'eventId') }) },
   updateCategoryFn: { action: 'category.update', category: 'events', target: 'category', text: ({ t }) => `Updated category${t}` },
+  updateCategoryEnabledFn: {
+    action: 'category.enabled', category: 'events', target: 'category', id: by('categoryId'),
+    text: ({ t, data }) => `${on(field(data, 'isEnabled')) ? 'Turned on' : 'Turned off'} category${t}`,
+  },
   deleteCategoryFn: { action: 'category.delete', category: 'events', target: 'category', text: ({ t }) => `Deleted category${t}` },
   createContestantFn: { action: 'nominee.create', category: 'events', target: 'nominee', created: true, text: ({ t }) => `Added nominee${t}` },
   updateContestantFn: { action: 'nominee.update', category: 'events', target: 'nominee', text: ({ t }) => `Updated nominee${t}` },

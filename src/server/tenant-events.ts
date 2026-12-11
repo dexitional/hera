@@ -52,7 +52,8 @@ export const getActiveEventsFn = createServerFn({ method: 'GET' })
         nomineesCount: sql<number>`count(${contestants.id})::int`,
       })
       .from(events)
-      .leftJoin(categories, eq(categories.eventId, events.id))
+      // Categories turned off (and their nominees) aren't counted.
+      .leftJoin(categories, and(eq(categories.eventId, events.id), eq(categories.isEnabled, true)))
       .leftJoin(contestants, eq(contestants.categoryId, categories.id))
       // Public events, with voting open or closed (isActive); hidden ones are left out.
       .where(eq<any>(events.isPublic, true))
@@ -91,7 +92,7 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
           })
           .from(categories)
           .leftJoin(contestants, eq(contestants.categoryId, categories.id))
-          .where(and(eq<any>(categories.eventId, eventId), eq(categories.isDefault, false)))
+          .where(and(eq<any>(categories.eventId, eventId), eq(categories.isDefault, false), eq(categories.isEnabled, true)))
           .groupBy(categories.id)
           .orderBy(asc(categories.createdAt))
       : [];
@@ -112,7 +113,7 @@ export const getPublicEventFn = createServerFn({ method: 'GET' })
           })
           .from(contestants)
           .innerJoin(categories, eq(contestants.categoryId, categories.id))
-          .where(eq<any>(categories.eventId, eventId))
+          .where(and(eq<any>(categories.eventId, eventId), eq(categories.isEnabled, true)))
           .orderBy(asc(contestants.order), asc(contestants.name));
 
     return {
@@ -146,7 +147,7 @@ export const getPublicCategoryFn = createServerFn({ method: 'GET' })
       .select({ category: categories, event: events })
       .from(categories)
       .innerJoin(events, eq(categories.eventId, events.id))
-      .where(and(eq<any>(categories.id, categoryId), eq<any>(events.isPublic, true)));
+      .where(and(eq<any>(categories.id, categoryId), eq<any>(events.isPublic, true), eq(categories.isEnabled, true)));
 
     if (!row) {
       throw new Error("This category isn't available right now. Its event may have ended or not be open for voting yet.");
@@ -196,7 +197,7 @@ export const getPublicContestantFn = createServerFn({ method: 'GET' })
       .from(contestants)
       .innerJoin(categories, eq(contestants.categoryId, categories.id))
       .innerJoin(events, eq(categories.eventId, events.id))
-      .where(and(eq<any>(contestants.code, code), eq<any>(events.isPublic, true)));
+      .where(and(eq<any>(contestants.code, code), eq<any>(events.isPublic, true), eq(categories.isEnabled, true)));
 
     if (!row) {
       throw new Error(`We couldn't find an active nominee with the code ${code}. Please check the code and try again.`);
@@ -234,12 +235,12 @@ export const getVotingOpenFn = createServerFn({ method: 'GET' })
   .handler(async ({ data: contestantId }: any) => {
     if (!isUuid(contestantId)) return { open: false };
     const [row] = await db
-      .select({ isActive: events.isActive, isPublic: events.isPublic })
+      .select({ isActive: events.isActive, isPublic: events.isPublic, categoryOn: categories.isEnabled })
       .from(contestants)
       .innerJoin(categories, eq(contestants.categoryId, categories.id))
       .innerJoin(events, eq(categories.eventId, events.id))
       .where(eq<any>(contestants.id, contestantId));
-    return { open: !!row?.isActive && !!row?.isPublic };
+    return { open: !!row?.isActive && !!row?.isPublic && !!row?.categoryOn };
   });
 
 export const getEventsFn = createServerFn({ method: 'GET' })
@@ -666,6 +667,35 @@ export const updateCategoryFn = createServerFn({ method: 'POST' })
       }
       throw error;
     }
+  });
+
+// Turn a category on or off. Off: it and its nominees are left off the public
+// pages and USSD, and can't be voted for; nothing is deleted, and turning it
+// back on shows them again with their votes.
+export const updateCategoryEnabledFn = createServerFn({ method: 'POST' })
+  .middleware([arcjetMiddleware, authMiddleware])
+  .handler(async ({ context, data }: any) => {
+    const admin: any = context?.user;
+    const categoryId = data?.categoryId;
+    if (!isUuid(categoryId)) throw new Error("We couldn't find that category. Refresh the page and try again.");
+    const [updated] = await db
+      .update(categories)
+      .set({ isEnabled: !!data?.isEnabled })
+      .from(events)
+      .where(
+        and(
+          eq<any>(categories.id, categoryId),
+          eq(categories.eventId, events.id),
+          // The hidden category of a pageant / reality show is managed with the event.
+          eq(categories.isDefault, false),
+          eventOwnerScope(admin),
+        ),
+      )
+      .returning({ id: categories.id, name: categories.name, isEnabled: categories.isEnabled });
+    if (!updated) {
+      throw new Error("We couldn't find that category. It may have been removed, or you may not have access to it.");
+    }
+    return updated;
   });
 
 export const deleteCategoryFn = createServerFn({ method: 'POST' })
@@ -1690,8 +1720,8 @@ export const verifyAndCastCardVoteFn = createServerFn({ method: 'POST' })
       case 'not_found':
         throw new Error(`The payment went through, but that nominee was removed, so the votes couldn't be added. Contact the organiser about a refund with reference ${result.reference}.`);
       case 'held':
-        throw new Error(result.reason === 'event_closed'
-          ? `Your payment went through, but voting closed before it arrived, so the votes weren't counted. It's been recorded for the organiser; contact them about a refund with reference ${result.reference}.`
+        throw new Error(result.reason === 'event_closed' || result.reason === 'category_off'
+          ? `Your payment went through, but voting${result.reason === 'category_off' ? ' for this category' : ''} closed before it arrived, so the votes weren't counted. It's been recorded for the organiser; contact them about a refund with reference ${result.reference}.`
           : `The amount paid doesn't match the votes selected, so they weren't counted. It's been recorded for the organiser; contact them with reference ${result.reference}.`);
     }
   });
