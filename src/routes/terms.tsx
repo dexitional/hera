@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Ban, Scale, UserCheck, Wallet } from "lucide-react";
-import LegalPage, { type LegalPoint, type LegalSection } from "#/components/LegalPage";
+import LegalPage, { COMPANY_ADDRESS, type LegalPoint, type LegalSection } from "#/components/LegalPage";
 
 export const Route = createFileRoute("/terms")({
   head: () => ({
@@ -25,7 +25,7 @@ const sections: LegalSection[] = [
     title: "Using Heravote",
     body: (
       <p>
-        These terms apply when you use Heravote, on the web or by USSD, to vote, to organise an event or election, or to take part as a nominee. By using Heravote you agree to them. If you use Heravote for an organisation, you agree to them on its behalf.
+        These terms are an agreement between you and Heravote, of {COMPANY_ADDRESS}. They apply when you use Heravote, on the web or by USSD, to vote, to organise an event or election, or to take part as a nominee. By using Heravote you agree to them. If you use Heravote for an organisation, you agree to them on its behalf.
       </p>
     ),
   },

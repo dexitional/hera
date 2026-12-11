@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUp, ChevronDown, type LucideIcon } from "lucide-react";
+import { ArrowUp, ChevronDown, MapPin, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export type LegalSection = { id: string; title: string; body: ReactNode };
@@ -11,6 +11,9 @@ const DOCS = [
 ] as const;
 
 const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Where Heravote is based, as on the Contact page. */
+export const COMPANY_ADDRESS = "Cape Coast, Ghana";
 
 /**
  * The Privacy Policy and Terms of Service layout: a quiet header with a
@@ -165,6 +168,10 @@ export default function LegalPage({ doc, title, updated, intro, points, sections
                 <p className="mt-1 text-sm text-zinc-400">
                   Email <a href="mailto:support@heravote.com" className={link}>support@heravote.com</a> or <Link to="/contact" className={link}>contact us</Link>.
                 </p>
+                <address className="mt-3 flex items-center gap-2 text-sm not-italic text-zinc-400" data-company-address>
+                  <MapPin className="h-4 w-4 shrink-0 text-[#E3F09B]" strokeWidth={1.75} aria-hidden="true" />
+                  <span><span className="text-white">Heravote</span>, {COMPANY_ADDRESS}</span>
+                </address>
               </div>
               <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} className="inline-flex items-center gap-2 self-start text-sm text-zinc-400 transition-colors hover:text-white sm:self-auto">
                 <ArrowUp className="h-4 w-4" /> Back to top
