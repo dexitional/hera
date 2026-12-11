@@ -5,6 +5,7 @@ import {
   Award, Filter, User, ChevronDown,
   ArrowLeft,
   Hash, KeyRound, FileSpreadsheet, WandSparkles, Phone,
+  ArrowDown, ArrowUp, ArrowUpDown,
 } from "lucide-react";
 import { NomineeInviteDialog, type InviteTarget } from "#/components/admin/NomineeInviteDialog";
 import { NomineeImportDialog } from "#/components/admin/NomineeImportDialog";
@@ -15,14 +16,19 @@ import { TableSkeleton } from "#/components/ui/skeleton";
 
 const CONTESTANTS_PAGE_SIZE = 15;
 
+type SortBy = "category" | "code";
+type SortDir = "asc" | "desc";
+
 const contestantsQueryOptions = (params: {
   eventId: any;
   page: number;
   pageSize: number;
   searchQuery: string;
   categoryFilter: string;
+  sortBy: SortBy;
+  sortDir: SortDir;
 }) => ({
-  queryKey: ['contestants-admin', params.eventId, params.page, params.pageSize, params.searchQuery, params.categoryFilter],
+  queryKey: ['contestants-admin', params.eventId, params.page, params.pageSize, params.searchQuery, params.categoryFilter, params.sortBy, params.sortDir],
   queryFn: () => getContestantsFn({ data: params } as any),
   placeholderData: keepPreviousData,
 });
@@ -32,7 +38,7 @@ export const Route = createFileRoute("/admin/events/$eventId/contestants/")({
   loader: async ({ context, params }: any) => {
     const eventId = params.eventId;
     await context.queryClient.ensureQueryData(contestantsQueryOptions({
-      eventId, page: 1, pageSize: CONTESTANTS_PAGE_SIZE, searchQuery: "", categoryFilter: "ALL",
+      eventId, page: 1, pageSize: CONTESTANTS_PAGE_SIZE, searchQuery: "", categoryFilter: "ALL", sortBy: "category", sortDir: "asc",
     }));
   },
   pendingComponent: () => <TableSkeleton />,
@@ -48,6 +54,9 @@ function ContestantsDirectory() {
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [jumpToPageInput, setJumpToPageInput] = useState("");
+  const [sort, setSort] = useState<{ by: SortBy; dir: SortDir }>({ by: "category", dir: "asc" });
+  // Clicking the sorted column flips its direction; another column starts A-Z.
+  const sortOn = (by: SortBy) => setSort((s) => ({ by, dir: s.by === by && s.dir === "asc" ? "desc" : "asc" }));
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -58,10 +67,11 @@ function ContestantsDirectory() {
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedSearchQuery, selectedCategoryFilter]);
+  }, [debouncedSearchQuery, selectedCategoryFilter, sort.by, sort.dir]);
 
   const { data }: any = useQuery(contestantsQueryOptions({
     eventId, page, pageSize: CONTESTANTS_PAGE_SIZE, searchQuery: debouncedSearchQuery, categoryFilter: selectedCategoryFilter,
+    sortBy: sort.by, sortDir: sort.dir,
   }));
 
   const contestants: any = (data?.contestants ?? []).map((r: any) => ({
@@ -83,7 +93,7 @@ function ContestantsDirectory() {
   const [importOpen, setImportOpen] = useState(false);
   // The nominee shown in the photo preview (an index into this page's list).
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  useEffect(() => setPreviewIndex(null), [page, debouncedSearchQuery, selectedCategoryFilter]);
+  useEffect(() => setPreviewIndex(null), [page, debouncedSearchQuery, selectedCategoryFilter, sort.by, sort.dir]);
 
   const uniqueCategories = ["ALL", ...(data?.categoryNames ?? [])];
   const withCategories = data?.withCategories !== false;
@@ -217,8 +227,24 @@ function ContestantsDirectory() {
             <thead>
               <tr className="border-b border-zinc-800/60 bg-zinc-900/20 text-zinc-400 text-[11px] font-bold uppercase tracking-wider select-none">
                 <th className="px-6 py-4">Contestant Identity</th>
-                <th className="px-6 py-4">{withCategories ? "Category" : "Order"}</th>
-                <th className="px-6 py-4">Code</th>
+                {([["category", withCategories ? "Category" : "Order"], ["code", "Code"]] as const).map(([by, label]) => {
+                  const active = sort.by === by;
+                  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+                  return (
+                    <th key={by} className="px-6 py-4" aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
+                      <button
+                        type="button"
+                        data-sort={by}
+                        onClick={() => sortOn(by)}
+                        title={`Sort by ${label.toLowerCase()}${active ? (sort.dir === "asc" ? " (Z-A next)" : " (A-Z next)") : ""}`}
+                        className={`inline-flex items-center gap-1.5 uppercase tracking-wider transition-colors hover:text-white ${active ? "text-white" : ""}`}
+                      >
+                        {label}
+                        <Icon className={`h-3 w-3 ${active ? "text-purple-400" : "text-zinc-600"}`} />
+                      </button>
+                    </th>
+                  );
+                })}
                 <th className="px-6 py-4">Portal</th>
                 <th className="px-6 py-4 text-right">Actions</th>
               </tr>
