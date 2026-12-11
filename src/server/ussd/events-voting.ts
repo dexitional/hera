@@ -4,7 +4,8 @@ import { categories, contestants, events } from '../../db/schema';
 import { guardTransaction, releaseTransactionLock } from '../../middleware/idempotency';
 import { initiateMomoCharge, submitMomoOtp } from '../paystack-momo';
 import { momoNetworkFor, votesLabel, type MomoNetwork } from '../../lib/momo-networks';
-import type { EventsVotingState } from './session-store';
+import { clearPendingOtp, getPendingOtp, setPendingOtp, updatePendingOtp, type EventsVotingState, type PendingOtp } from './session-store';
+import { USSD_SHORTCODE } from '../../lib/utils';
 
 const MAX_VOTES = 1000;
 
@@ -137,24 +138,43 @@ export async function handleEventsVotingStep(params: {
     };
   }
 
-  // The code Paystack texted the voter was just entered.
+  // The code Paystack texted the voter was just entered. The same charge is
+  // also kept by phone number (see session-store.ts), so a voter whose session
+  // dropped while reading the SMS can redial and land back here.
   if (state.step === 'awaiting_otp') {
     const net = momoNetworkFor(phoneNumber);
+    const { step: _step, ...pending } = state;
+    // Gives up on this charge: nothing was approved, so nothing is paid.
+    const drop = () => discardPendingOtp(phoneNumber);
+    const retry = async (message: string): Promise<UssdStepResult> => {
+      const next: PendingOtp = { ...pending, attempts: pending.attempts + 1 };
+      await updatePendingOtp(phoneNumber, next);
+      return { message, continueSession: true, nextState: { step: 'awaiting_otp', ...next } };
+    };
     const otp = latestInput.replace(/\s/g, '');
     if (!/^\d{4,8}$/.test(otp)) {
-      if (state.attempts >= 1) return { message: 'That code is not valid. Please dial again to restart your vote.', continueSession: false };
-      return { message: 'Enter the code from the Paystack SMS (numbers only):', continueSession: true, nextState: { ...state, attempts: state.attempts + 1 } };
+      if (state.attempts >= 1) {
+        await drop();
+        return { message: 'That code is not valid. Dial again to restart your vote.', continueSession: false };
+      }
+      return retry('Enter the code from the Paystack SMS (numbers only):');
     }
     try {
       const result = await submitMomoOtp(state.reference, otp);
       if (result.status === 'send_otp') {
-        if (state.attempts >= 1) return { message: 'That code was not accepted. Please dial again to restart your vote.', continueSession: false };
-        return { message: 'That code was not accepted. Check the Paystack SMS and enter the code again:', continueSession: true, nextState: { ...state, attempts: state.attempts + 1 } };
+        if (state.attempts >= 1) {
+          await drop();
+          return { message: 'That code was not accepted. Dial again to restart your vote.', continueSession: false };
+        }
+        return retry('That code was not accepted. Check the Paystack SMS and enter the code again:');
       }
+      // Accepted (or refused outright): either way this code is spent.
+      await clearPendingOtp(phoneNumber);
       return chargeOutcome(net, result.status, result.displayText, state.totalAmount, state.voteCount);
     } catch (err: any) {
+      // Left pending on purpose: the voter can redial and try the same code.
       console.error('USSD momo OTP submission failed:', err?.message);
-      return { message: 'Could not check the code right now. Dial again in a few minutes.', continueSession: false };
+      return { message: `Could not check the code right now. Dial ${USSD_SHORTCODE} again in a minute to enter it.`, continueSession: false };
     }
   }
 
@@ -180,7 +200,7 @@ export async function handleEventsVotingStep(params: {
   // (common on network retries) triggering a second, duplicate MoMo charge.
   const lock = await guardTransaction(phoneNumber, 45);
   if (!lock.isAllowed) {
-    return { message: lock.message ?? 'A transaction is already in progress.', continueSession: false };
+    return { message: 'A payment for this number is still being set up. Wait a minute, then dial again.', continueSession: false };
   }
 
   const net = momoNetworkFor(phoneNumber);
@@ -208,14 +228,38 @@ export async function handleEventsVotingStep(params: {
   // Paystack wants the code it just texted the voter before it asks the
   // network to send the approval prompt: keep the session open for it.
   if (charge.status === 'send_otp') {
+    const pending: PendingOtp = { reference: charge.reference, voteCount, totalAmount, attempts: 0, nomineeName: row.contestant.name };
+    await setPendingOtp(phoneNumber, pending);
     return {
-      message: `Paystack has sent you a code by SMS.\nEnter it to get your ${net.wallet} prompt for GHS ${totalAmount.toFixed(2)}:`,
+      message: `Paystack has sent you a code by SMS.\nEnter it to get your ${net.wallet} prompt for GHS ${totalAmount.toFixed(2)}.\nScreen closed? Dial ${USSD_SHORTCODE} again to enter it.`,
       continueSession: true,
-      nextState: { step: 'awaiting_otp', reference: charge.reference, voteCount, totalAmount, attempts: 0 },
+      nextState: { step: 'awaiting_otp', ...pending },
     };
   }
 
   return chargeOutcome(net, charge.status, charge.displayText, totalAmount, voteCount);
+}
+
+/**
+ * A redial from a phone whose charge is still waiting for its Paystack code:
+ * offer to enter it rather than start over. Null when nothing is pending.
+ * Replying 0 is handled by the router (drops the charge, shows the menu).
+ */
+export async function resumePendingOtp(phoneNumber: string): Promise<UssdStepResult | null> {
+  const pending = await getPendingOtp(phoneNumber);
+  if (!pending) return null;
+  const who = pending.nomineeName ? ` for ${pending.nomineeName}` : '';
+  return {
+    message: `Pending vote: ${votesLabel(pending.voteCount)}${who}\nGHS ${pending.totalAmount.toFixed(2)}\n\nEnter the Paystack SMS code:\n0. Cancel & start over`,
+    continueSession: true,
+    nextState: { step: 'awaiting_otp', ...pending },
+  };
+}
+
+/** Drops a charge still waiting for its code (voter chose to start over). */
+export async function discardPendingOtp(phoneNumber: string): Promise<void> {
+  await clearPendingOtp(phoneNumber);
+  await releaseTransactionLock(phoneNumber);
 }
 
 /**
