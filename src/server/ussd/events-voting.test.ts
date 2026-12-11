@@ -119,7 +119,7 @@ describe('USSD messages per network', () => {
     })
     it(`names ${net.wallet} on the confirm screen`, async () => {
       const step = await handleEventsVotingStep({ state: { step: 'awaiting_votes', code: '23445' }, latestInput: '1', phoneNumber: net.phone })
-      expect(step.message).toBe(`1 vote for Ama Mensah\nTotal: GHS 1.00\nPay with ${net.wallet} on this number.\n\n1. Confirm & pay\n2. Cancel`)
+      expect(step.message).toBe(`1 vote for Ama Mensah\nTotal: GHS 1.00\nPay with ${net.wallet} on this number.\n\n1. Confirm & Pay\n2. Cancel`)
     })
   }
 
