@@ -129,7 +129,7 @@ function RouteComponent() {
                 <div
                   key={category.id}
                   style={{ animationDelay: `${Math.min(index, 8) * 60}ms`, animationDuration: "500ms" }}
-                  className="rounded-3xl p-8 flex flex-col gap-4 shadow-md transition-all duration-300 group bg-[#6d28d9]/8 animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
+                  className="rounded-3xl p-8 flex flex-col gap-4 shadow-md transition-all duration-300 group bg-purple-700/8 animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
                 >
                   <div className="flex items-center justify-between">
                     <ThumbsUp className="w-8 h-8 text-purple-300" />

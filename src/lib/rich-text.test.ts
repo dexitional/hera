@@ -29,9 +29,9 @@ describe('cleanRichText', () => {
 
 describe('emailRichText', () => {
   it('adds inline styles for email clients', () => {
-    const out = emailRichText('<p>Hi <a href="https://heravote.com">here</a></p><ul><li><p>one</p></li></ul>', '#6d28d9')
+    const out = emailRichText('<p>Hi <a href="https://heravote.com">here</a></p><ul><li><p>one</p></li></ul>', '#67691a')
     expect(out).toMatch(/^<p style="margin:0 0 14px;/)
-    expect(out).toContain('<a style="color:#6d28d9; text-decoration:underline;" href="https://heravote.com">here</a>')
+    expect(out).toContain('<a style="color:#67691a; text-decoration:underline;" href="https://heravote.com">here</a>')
     expect(out).toMatch(/<ul style="[^"]+"><li style="[^"]+"><p style="margin:0;/)
   })
   it('never lets user styles or attributes through', () => {

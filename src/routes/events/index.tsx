@@ -145,7 +145,7 @@ function RouteComponent() {
                     style={{ animationDelay: `${Math.min(index, 8) * 60}ms`, animationDuration: "500ms" }}
                     className="rounded-3xl bg-slate-600/10 backdrop-blur-sm border border-slate-600/20 overflow-hidden hover:border-slate-600/40 transition-all duration-300 group shadow-md animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
                   >
-                    <div className="relative h-56 bg-gradient-to-br from-[#6d28d9]/30 via-slate-700/20 to-slate-900/40 flex items-center justify-center overflow-hidden">
+                    <div className="relative h-56 bg-gradient-to-br from-purple-700/30 via-slate-700/20 to-slate-900/40 flex items-center justify-center overflow-hidden">
                       {event.imageUrl ? (
                         <img
                           src={event.imageUrl}

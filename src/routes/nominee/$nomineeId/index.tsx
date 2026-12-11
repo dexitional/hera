@@ -174,7 +174,7 @@ function RouteComponent() {
                       keyboard/screen-reader control). */}
                   <div
                     onClick={openVoteModal}
-                    className={`rounded-3xl p-5 sm:p-10! flex flex-col gap-4 shadow-md transition-all duration-300 group ${votingOpen ? 'bg-[#6d28d9]/8 cursor-pointer hover:bg-[#6d28d9]/15 ring-1 ring-transparent hover:ring-purple-400/40' : 'bg-slate-600/10 ring-1 ring-slate-600/30 grayscale-[0.6]'}`}
+                    className={`rounded-3xl p-5 sm:p-10! flex flex-col gap-4 shadow-md transition-all duration-300 group ${votingOpen ? 'bg-purple-700/8 cursor-pointer hover:bg-purple-700/15 ring-1 ring-transparent hover:ring-purple-400/40' : 'bg-slate-600/10 ring-1 ring-slate-600/30 grayscale-[0.6]'}`}
                   >
                     <div className="flex items-center justify-between">
                       <ThumbsUp className={`w-8 h-8 ${votingOpen ? 'text-purple-300' : 'text-slate-500'}`} />

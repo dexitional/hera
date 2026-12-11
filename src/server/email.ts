@@ -122,7 +122,7 @@ export async function verifyEmailTransport(): Promise<void> {
 // reliably support flexbox/grid or <style> blocks.
 const BRAND = {
   name: 'Heravote',
-  primary: '#6d28d9',
+  primary: '#67691a',
   navy: '#0a192a',
   // Matches the header/footer wordmark used across the site -- already a
   // flattened navy-background PNG, so it drops into the header band as a
@@ -285,7 +285,7 @@ const RECEIPT_PALETTE = {
   slate: '#52525b',
   mist: '#f6f6f9',
   hairline: '#e7e7ee',
-  purple: '#6d28d9',
+  purple: '#67691a',
   selected: '#0f9d58',
   abstained: '#b45309',
 };

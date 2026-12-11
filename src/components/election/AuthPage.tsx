@@ -108,7 +108,7 @@ export default function AuthPage({ error, redirectTo }: any) {
 
                 <div className="grid grid-cols-1 gap-4 mb-8 max-lg:order-3!">
                   {/* Secure Access */}
-                  <div className="rounded-3xl bg-[#6d28d9]/8 p-6 flex items-center gap-4">
+                  <div className="rounded-3xl bg-purple-700/8 p-6 flex items-center gap-4">
                     <Shield className="w-8 h-8 text-purple-400 shrink-0" />
                     <div>
                       <h3 className="text-lg font-bold text-white">Power Secure Voting Events Instantly</h3>
@@ -126,7 +126,7 @@ export default function AuthPage({ error, redirectTo }: any) {
                   </div>
 
                   {/* Trusted Platform */}
-                  <div className="rounded-3xl bg-[#6d28d9]/8 p-6 flex items-center gap-4">
+                  <div className="rounded-3xl bg-purple-700/8 p-6 flex items-center gap-4">
                     <ThumbsUp className="w-8 h-8 text-purple-400 shrink-0" />
                     <div>
                       <h3 className="text-lg font-bold text-white">Real-Time Audits</h3>

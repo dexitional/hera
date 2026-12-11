@@ -101,7 +101,7 @@ function RouteComponent() {
                   </div>
                   <div className="flex gap-3">
                     <button
-                      className="flex-1 px-4 py-3 bg-linear-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
+                      className="flex-1 px-4 py-3 bg-linear-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
                       onClick={() =>
                         setModalProduct({
                           title: 'Sublimation Crystal Plaque',
@@ -171,7 +171,7 @@ function RouteComponent() {
                   </div>
                   <div className="flex gap-3">
                     <button
-                      className="flex-1 px-4 py-3 bg-linear-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
+                      className="flex-1 px-4 py-3 bg-linear-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
                       onClick={() =>
                         setModalProduct({
                           title: 'Crystal with Wooden Base',
@@ -242,7 +242,7 @@ function RouteComponent() {
                   </div>
                   <div className="flex gap-3">
                     <button
-                      className="flex-1 px-4 py-3 bg-linear-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
+                      className="flex-1 px-4 py-3 bg-linear-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
                       onClick={() =>
                         setModalProduct({
                           title: 'Medal',
@@ -313,7 +313,7 @@ function RouteComponent() {
                   </div>
                   <div className="flex gap-3">
                     <button
-                      className="flex-1 px-4 py-3 bg-linear-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
+                      className="flex-1 px-4 py-3 bg-linear-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg"
                       onClick={() =>
                         setModalProduct({
                           title: 'Crystal Award',
@@ -445,7 +445,7 @@ function RouteComponent() {
                 </div>
               </div>
               <div className="flex gap-3">
-                <button className="flex-1 px-4 py-3 bg-linear-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg">
+                <button className="flex-1 px-4 py-3 bg-linear-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg">
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="tabler-icon tabler-icon-phone w-4 h-4">
                     <path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2"></path>
                   </svg>

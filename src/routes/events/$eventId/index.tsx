@@ -119,7 +119,7 @@ function RouteComponent() {
             <Link
               to="/events/$eventId/categories"
               params={{ eventId: String(event.id) }}
-              className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-[#6d28d9] to-purple-600 text-white rounded-2xl hover:from-[#6d28d9]/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg inline-flex"
+              className="w-full sm:w-auto px-6 py-3.5 bg-gradient-to-r from-purple-700 to-purple-600 text-white rounded-2xl hover:from-purple-700/90 hover:to-purple-600/90 transition-all duration-300 flex items-center justify-center gap-2 group text-sm font-bold shadow-lg inline-flex"
             >
               Browse All Categories
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
@@ -159,7 +159,7 @@ function RouteComponent() {
                   to="/events/$eventId/categories/$categoryId"
                   params={{ eventId: String(event.id), categoryId: String(category.id) }}
                   style={{ animationDelay: `${Math.min(index, 8) * 60}ms`, animationDuration: "500ms" }}
-                  className="rounded-3xl p-6 flex flex-col gap-3 shadow-md transition-all duration-300 group bg-[#6d28d9]/8 hover:bg-[#6d28d9]/14 animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
+                  className="rounded-3xl p-6 flex flex-col gap-3 shadow-md transition-all duration-300 group bg-purple-700/8 hover:bg-purple-700/14 animate-in fade-in slide-in-from-bottom-2 fill-mode-both"
                 >
                   <div className="flex items-center justify-between">
                     <div className="w-10 h-10 rounded-xl bg-purple-950/30 border border-purple-900/30 flex items-center justify-center">

@@ -555,7 +555,7 @@ function ChannelOption({ icon: Icon, title, note, active, disabled, onClick }: {
 
 /** The email body as it is sent (same cleaning and styles), in a light frame. */
 function EmailPreview({ subject, body, sender }: { subject: string; body: string; sender: { name: string; address: string } }) {
-  const html = useMemo(() => (isRichText(body) ? emailRichText(body, "#6d28d9") : ""), [body]);
+  const html = useMemo(() => (isRichText(body) ? emailRichText(body, "#67691a") : ""), [body]);
   const paragraphs = useMemo(() => (isRichText(body) ? [] : body.replace(/\r\n/g, "\n").trim().split(/\n{2,}/).filter(Boolean)), [body]);
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-800">
