@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CreditCard, LockKeyhole, MailX, ShieldCheck } from "lucide-react";
-import LegalPage, { type LegalPoint, type LegalSection } from "#/components/LegalPage";
+import LegalPage, { COMPANY_ADDRESS, type LegalPoint, type LegalSection } from "#/components/LegalPage";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -25,7 +25,7 @@ const sections: LegalSection[] = [
     title: "Who we are",
     body: (
       <p>
-        Heravote is an online voting platform for awards, events, competitions and organisation elections, used on the web and by USSD. This policy explains what personal information we collect, why, and the choices you have. It applies to everyone who uses Heravote: voters, organisers, nominees and visitors.
+        Heravote is an online voting platform for awards, events, competitions and organisation elections, used on the web and by USSD, based in {COMPANY_ADDRESS}. This policy explains what personal information we collect, why, and the choices you have. It applies to everyone who uses Heravote: voters, organisers, nominees and visitors.
       </p>
     ),
   },
