@@ -149,7 +149,7 @@ function RouteComponent() {
                       {category.description}
                     </p>
                     <span className="mb-4 w-fit px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30" data-category-nominees>
-                      <LayoutGrid className="w-3.5 h-3.5 text-purple-400" />
+                      <Users className="w-3.5 h-3.5 text-purple-400" />
                       <span className="text-zinc-300">{nomineesLabel(Number(category.contestantsCount) || 0)}</span>
                     </span>
                     {event.unitPrice != null && (
