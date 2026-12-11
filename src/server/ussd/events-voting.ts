@@ -132,7 +132,7 @@ export async function handleEventsVotingStep(params: {
 
     const net = momoNetworkFor(phoneNumber);
     return {
-      message: `${votesLabel(voteCount)} for ${row.contestant.name}\nTotal: GHS ${totalAmount.toFixed(2)}\nPay with ${net.wallet} on this number.\n\n1. Confirm & pay\n2. Cancel`,
+      message: `${votesLabel(voteCount)} for ${row.contestant.name}\nTotal: GHS ${totalAmount.toFixed(2)}\nPay with ${net.wallet} on this number.\n\n1. Confirm & Pay\n2. Cancel`,
       continueSession: true,
       nextState: { step: 'awaiting_confirm', code: state.code, voteCount },
     };

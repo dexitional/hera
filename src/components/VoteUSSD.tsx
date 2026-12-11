@@ -14,7 +14,7 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
     `Dial ${USSD_SHORTCODE} and choose 1. Vote`,
     `Enter the nominee code${nominee?.name ? ` for ${nominee.name}` : ""}: ${code}`,
     "Enter the number of votes you want to cast",
-    "Check the total and choose 1. Confirm & pay",
+    "Check the total and choose 1. Confirm & Pay",
     "If Paystack texts you a code, enter it on the USSD screen",
     `Approve the ${net.wallet} prompt with your PIN (see below)`,
     "Wait for the SMS confirming your votes were counted",
