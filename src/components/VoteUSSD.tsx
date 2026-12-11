@@ -1,8 +1,23 @@
 import { DialogClose } from "./ui/dialog";
 import DialLink from "./DialLink";
-import { USSD_SHORTCODE, ussdDialFor, type ModalNominee } from '#/lib/utils';
+import { useState } from "react";
+import { USSD_SHORTCODE, ussdCodeFor, ussdDialFor, type ModalNominee } from '#/lib/utils';
+import { MOMO_NETWORKS, MOMO_NETWORK_LIST, type MomoProvider } from '#/lib/momo-networks';
 
 export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | null; onBack: () => void }) {
+  const [networkId, setNetworkId] = useState<MomoProvider>('mtn');
+  const net = MOMO_NETWORKS[networkId];
+  // A phone keypad can't type letters on a USSD screen: "A3243" is entered as 3243.
+  const code = nominee?.code ? ussdCodeFor(nominee.code) : "----";
+  // Mirrors the USSD screens in src/server/ussd/events-voting.ts.
+  const steps = [
+    `Dial ${USSD_SHORTCODE} and choose 1. Vote`,
+    `Enter the nominee code${nominee?.name ? ` for ${nominee.name}` : ""}: ${code}`,
+    "Enter the number of votes you want to cast",
+    "Check the total and choose 1. Confirm & pay",
+    `Approve the ${net.wallet} prompt with your PIN (see below)`,
+    "Wait for the SMS confirming your votes were counted",
+  ];
   return (
     <div className="p-4 sm:p-6">
       <div className="space-y-4 sm:space-y-6">
@@ -39,28 +54,48 @@ export default function VoteUSSD({ nominee, onBack }: { nominee: ModalNominee | 
             <span className="sm:hidden text-xs font-medium text-purple-300">Tap to dial</span>
           </div>
         </div>
-        <div className="space-y-3 sm:space-y-4">
+        <div className="space-y-3 sm:space-y-4" data-ussd-steps>
           <span className="text-sm font-medium mb-3 text-white">Step-by-step instructions:</span>
-          <div className="space-y-2 sm:space-y-3">
-            <div className="flex items-start gap-3 text-zinc-300">
-              <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">1</div>
-              <span className="text-sm wrap-break-word">Dial {USSD_SHORTCODE} on your phone</span>
-            </div>
-            <div className="flex items-start gap-3 text-zinc-300">
-              <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">2</div>
-              <span className="text-sm wrap-break-word">Enter the nominee code{nominee?.name ? ` for ${nominee.name}` : ""}: {nominee?.code ?? "----"}</span>
-            </div>
-            <div className="flex items-start gap-3 text-zinc-300">
-              <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">3</div>
-              <span className="text-sm wrap-break-word">Enter the number of votes you want to cast</span>
-            </div>
-            <div className="flex items-start gap-3 text-zinc-300">
-              <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">4</div>
-              <span className="text-sm wrap-break-word">Confirm your vote selection</span>
-            </div>
-            <div className="flex items-start gap-3 text-zinc-300">
-              <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">5</div>
-              <span className="text-sm wrap-break-word">Wait for SMS confirmation</span>
+          <ol className="space-y-2 sm:space-y-3">
+            {steps.map((text, i) => (
+              <li key={i} className="flex items-start gap-3 text-zinc-300">
+                <div className="w-6 h-6 flex items-center justify-center bg-purple-500/20 rounded-full text-xs font-bold text-purple-400 border border-purple-500/30 shrink-0 mt-0.5">{i + 1}</div>
+                <span className="text-sm wrap-break-word">{text}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        {/* How to approve the payment differs per network: pick yours. */}
+        <div className="rounded-xl border border-slate-600/20 bg-slate-600/10 p-3 sm:p-4" data-momo-approval>
+          <p className="text-sm font-medium text-white">Approving the payment</p>
+          <div role="tablist" aria-label="Mobile Money network" className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-slate-800/40 p-1">
+            {MOMO_NETWORK_LIST.map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                role="tab"
+                aria-selected={n.id === net.id}
+                data-network={n.id}
+                onClick={() => setNetworkId(n.id)}
+                className={`rounded-md px-2 py-1.5 text-xs font-semibold transition-colors ${n.id === net.id ? 'bg-purple-600 text-white shadow' : 'text-zinc-400 hover:text-white'}`}
+              >
+                {n.network}
+              </button>
+            ))}
+          </div>
+          <div role="tabpanel" className="mt-3 space-y-2 text-sm text-zinc-300" data-network-panel={net.id}>
+            <p className="text-xs text-zinc-500">{net.wallet} numbers start with {net.prefixes}.</p>
+            {net.smsCodeFirst && (
+              <p>Paystack first texts you a code. Enter it on the USSD screen to get the {net.wallet} prompt.</p>
+            )}
+            <p>A payment prompt from {net.wallet} pops up on your phone. Enter your PIN to approve it.</p>
+            <div className="rounded-lg bg-slate-800/30 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-purple-300">No prompt?</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 marker:text-purple-400">
+                {net.noPromptSteps.map((step, i) => (
+                  <li key={i}>{i === 0 ? <>Dial <DialLink dial={net.walletDial} className="font-mono font-bold text-white" /></> : step}</li>
+                ))}
+              </ol>
             </div>
           </div>
         </div>

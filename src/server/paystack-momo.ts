@@ -5,17 +5,9 @@
 // createServerFn exports mixed in -- see paystack-credit.ts for why that matters.
 
 import { paystackSplit } from '#/lib/paystack-split';
+import { detectGhMomoProvider } from '#/lib/momo-networks';
 
-export type MomoProvider = 'mtn' | 'atl' | 'vod';
-
-/** Maps a Ghanaian MSISDN prefix to the mobile network operator code Paystack expects. */
-export function detectGhMomoProvider(phone: string): MomoProvider {
-  const local = phone.replace('+233', '0').replace('233', '0');
-  if (/^0(24|25|53|54|55|59)/.test(local)) return 'mtn';
-  if (/^0(20|50)/.test(local)) return 'vod'; // Vodafone/Telecel
-  if (/^0(26|27|56|57)/.test(local)) return 'atl'; // AirtelTigo
-  return 'mtn';
-}
+export { detectGhMomoProvider, type MomoProvider } from '#/lib/momo-networks';
 
 export type InitiateMomoChargeParams = {
   email: string;

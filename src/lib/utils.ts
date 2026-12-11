@@ -44,9 +44,13 @@ export const USSD_SHORTCODE = '*928*330#'
  * pick if several active nominees share them).
  */
 export function ussdDialFor(code: string | null | undefined): string {
+  return `${USSD_SHORTCODE.replace(/#$/, '')}*1*${ussdCodeFor(code)}#`
+}
+
+/** The nominee code as typed on a USSD screen: digits only (see ussdDialFor). */
+export function ussdCodeFor(code: string | null | undefined): string {
   const c = String(code ?? '').trim().toUpperCase()
-  const dialable = /^\d+$/.test(c) ? c : c.replace(/\D/g, '').slice(-4)
-  return `${USSD_SHORTCODE.replace(/#$/, '')}*1*${dialable}#`
+  return /^\d+$/.test(c) ? c : c.replace(/\D/g, '').slice(-4)
 }
 
 export const modalPage = createStore<ModalState>({

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { votesLabel } from '#/lib/momo-networks';
 
 // Paystack server-to-server webhook. This is the authoritative "payment succeeded"
 // signal -- it must keep working even if the voter's browser closed or lost
@@ -130,7 +131,7 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
                 try {
                   await sendSms(
                     metadata.phone,
-                    `Heravote: We received your payment (ref ${reference}) but voting had closed, so the votes were not counted. Keep this reference and contact the organiser about a refund.`,
+                    `Heravote: We received your payment (ref ${reference}) but voting for this nominee was closed, so the votes were not counted. Keep this reference and contact the organiser about a refund.`,
                   );
                 } catch (smsError: any) {
                   console.error(`Paystack webhook: not-counted SMS failed (reference=${reference}):`, smsError?.message);
@@ -145,7 +146,7 @@ export const Route = createFileRoute('/api/webhooks/paystack')({
               try {
                 await sendSms(
                   metadata.phone,
-                  `Heravote: Your vote of ${result.votes} vote(s) for ${metadata.nomineeName || 'your nominee'} has been confirmed. Thank you for voting!`,
+                  `Heravote: ${votesLabel(result.votes)} for ${metadata.nomineeName || 'your nominee'} counted. Thank you for voting!`,
                 );
               } catch (smsError: any) {
                 // Vote is already credited -- an SMS failure shouldn't turn this

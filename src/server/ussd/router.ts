@@ -2,6 +2,7 @@ import { handleElectionInviteStep } from './election-invite';
 import { handleEventsVotingStep } from './events-voting';
 import { clearUssdSession, getUssdSession, setUssdSession, type UssdSessionState } from './session-store';
 import { USSD_SHORTCODE } from '../../lib/utils';
+import { momoNetworkFor } from '../../lib/momo-networks';
 
 // Digits of the platform shortcode, e.g. "*928*330#" -> ["928", "330"].
 const SHORTCODE_PARTS = USSD_SHORTCODE.replace(/[*#]+/g, ' ').trim().split(/\s+/);
@@ -28,7 +29,19 @@ const MAIN_MENU_MESSAGE =
   'Heravote.com\n\n' +
   '1. Vote\n' +
   '2. Invite Code\n' +
-  '3. Ticket\n';
+  '3. Ticket\n' +
+  '4. How to Vote\n';
+
+/**
+ * Voting steps for the caller's own network: its wallet name, whether a
+ * Paystack SMS code comes first (Telecel), and its approvals menu for when
+ * the prompt doesn't show. Replying 1 starts a vote, 0 goes back.
+ */
+export function howToVoteMessage(phoneNumber: string): string {
+  const net = momoNetworkFor(phoneNumber);
+  const pay = net.smsCodeFirst ? `Enter SMS code, approve ${net.wallet} prompt` : `Approve ${net.wallet} prompt with PIN`;
+  return `How to vote:\n1. Enter nominee code\n2. Enter number of votes\n3. Confirm\n4. ${pay}\n${net.noPromptUssd}\n\n1. Vote now\n0. Back`;
+}
 
 // Single entry point for every USSD session on the shortcode. Session step
 // tracking lives server-side (session-store.ts, keyed by sessionId) rather than
@@ -37,8 +50,8 @@ const MAIN_MENU_MESSAGE =
 // the CURRENT step" (the segment after the last "*" if present), never as
 // accumulated history.
 //
-// ADDING A NEW SERVICE (tickets buy/verify, data bundle purchase, etc. -- options
-// 3/4 above are reserved placeholders, currently "coming soon"):
+// ADDING A NEW SERVICE (tickets buy/verify, data bundle purchase, etc. -- option
+// 3 above is a reserved placeholder, currently "coming soon"):
 // 1. Add its step-state shape to the UssdSessionState union in session-store.ts
 //    (same shape as EventsVotingState/ElectionInviteState).
 // 2. Write `src/server/ussd/<service>.ts` with a single pure step function (same
@@ -64,7 +77,8 @@ export async function routeUssdSession(params: { sessionId: string; phoneNumber:
   if (!session) {
     // Dial shortcuts: *928*330*1# opens voting, *928*330*1*<nominee code>#
     // jumps straight to that nominee's vote count, *928*330*2# opens the
-    // election invite service. Anything else shows the main menu.
+    // election invite service, *928*330*4# shows how to vote. Anything else
+    // shows the main menu.
     // Only a fresh dial carries a shortcut: a reply arriving after its session
     // expired (e.g. "2") must show the menu, not open a service.
     const isDial = isNewSession || text.trim().startsWith('*');
@@ -74,6 +88,10 @@ export async function routeUssdSession(params: { sessionId: string; phoneNumber:
         ? await handleEventsVotingStep({ state: { step: 'awaiting_code' }, latestInput: nomineeCode, phoneNumber })
         : await handleEventsVotingStep({ state: null, latestInput: '', phoneNumber });
       return persistAndFormat(sessionId, 'events_voting', result);
+    }
+    if (service === '4') {
+      await setUssdSession(sessionId, { service: 'main_menu' });
+      return `CON ${howToVoteMessage(phoneNumber)}`;
     }
     if (service === '2') {
       const result = await handleElectionInviteStep({ state: null, latestInput: '', phoneNumber });
@@ -93,7 +111,13 @@ export async function routeUssdSession(params: { sessionId: string; phoneNumber:
       const result = await handleElectionInviteStep({ state: null, latestInput: '', phoneNumber });
       return persistAndFormat(sessionId, 'election_invite', result);
     }
-    if (latestInput === '3' || latestInput === '4') {
+    if (latestInput === '4') {
+      return `CON ${howToVoteMessage(phoneNumber)}`;
+    }
+    if (latestInput === '0') {
+      return `CON ${MAIN_MENU_MESSAGE}`;
+    }
+    if (latestInput === '3') {
       await clearUssdSession(sessionId);
       return 'END This service is coming soon. Please check back later.';
     }

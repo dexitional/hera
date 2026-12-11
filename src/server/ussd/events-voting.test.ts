@@ -21,6 +21,7 @@ vi.mock('../paystack-momo', () => ({ initiateMomoCharge: vi.fn(), submitMomoOtp:
 
 import { initiateMomoCharge, submitMomoOtp } from '../paystack-momo'
 import { handleEventsVotingStep } from './events-voting'
+import { USSD_SCREEN_LIMIT } from '../../lib/momo-networks'
 
 const charge = vi.mocked(initiateMomoCharge)
 const submitOtp = vi.mocked(submitMomoOtp)
@@ -39,7 +40,7 @@ describe('USSD mobile money charge', () => {
     charge.mockResolvedValue({ reference: 'ref_1', status: 'send_otp', displayText: 'Please enter OTP' })
     const step = await confirm()
     expect(step.continueSession).toBe(true)
-    expect(step.message).toMatch(/Enter the code to get your Mobile Money prompt \(GHS 5\.00\)/)
+    expect(step.message).toMatch(/Enter it to get your Telecel Cash prompt for GHS 5\.00/)
     expect(step.nextState).toEqual(otpState)
   })
 
@@ -48,13 +49,14 @@ describe('USSD mobile money charge', () => {
     const step = await handleEventsVotingStep({ state: otpState, latestInput: ' 123 456 ', phoneNumber })
     expect(submitOtp).toHaveBeenCalledWith('ref_1', '123456')
     expect(step.continueSession).toBe(false)
-    expect(step.message).toMatch(/^Approve the Mobile Money prompt to complete payment of GHS 5\.00 for 5 vote\(s\)/)
+    expect(step.message).toMatch(/^Approve the Telecel Cash prompt with your PIN to pay GHS 5\.00 for 5 votes/)
+    expect(step.message).toMatch(/Dial \*110#/)
   })
 
   it('treats a pending reply from submit_otp as waiting for approval', async () => {
     submitOtp.mockResolvedValue({ reference: 'ref_1', status: 'pending', displayText: undefined })
     const step = await handleEventsVotingStep({ state: otpState, latestInput: '123456', phoneNumber })
-    expect(step.message).toMatch(/^Approve the Mobile Money prompt/)
+    expect(step.message).toMatch(/^Approve the Telecel Cash prompt/)
   })
 
   it('allows one retry for a rejected code, then ends the session', async () => {
@@ -84,6 +86,34 @@ describe('USSD mobile money charge', () => {
     charge.mockResolvedValue({ reference: 'ref_2', status: 'pay_offline', displayText: 'Approve' })
     const step = await confirm()
     expect(step.continueSession).toBe(false)
-    expect(step.message).toMatch(/^Approve the Mobile Money prompt/)
+    expect(step.message).toMatch(/^Approve the Telecel Cash prompt/)
+  })
+})
+
+describe('USSD messages per network', () => {
+  const nets = [
+    { phone: '233241234567', wallet: 'MTN MoMo', hint: /Dial \*170#, 6 My Wallet, 3 My Approvals/ },
+    { phone: '233501234567', wallet: 'Telecel Cash', hint: /Dial \*110#/ },
+    { phone: '233271234567', wallet: 'AT Money', hint: /Dial \*110#/ },
+  ]
+  for (const net of nets) {
+    it(`tells a ${net.wallet} voter how to approve, within one USSD screen`, async () => {
+      charge.mockResolvedValue({ reference: 'ref_3', status: 'pay_offline', displayText: 'Approve' })
+      const step = await handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 1000 }, latestInput: '1', phoneNumber: net.phone })
+      expect(step.message).toContain(`Approve the ${net.wallet} prompt with your PIN`)
+      expect(step.message).toMatch(net.hint)
+      expect(step.message).toContain('1000 votes')
+      expect(step.message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
+    })
+    it(`names ${net.wallet} on the confirm screen`, async () => {
+      const step = await handleEventsVotingStep({ state: { step: 'awaiting_votes', code: '23445' }, latestInput: '1', phoneNumber: net.phone })
+      expect(step.message).toBe(`1 vote for Ama Mensah\nTotal: GHS 1.00\nPay with ${net.wallet} on this number.\n\n1. Confirm & pay\n2. Cancel`)
+    })
+  }
+
+  it('confirms a cancel ends without charging', async () => {
+    const step = await handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 5 }, latestInput: '2', phoneNumber })
+    expect(charge).not.toHaveBeenCalled()
+    expect(step).toEqual({ message: 'Vote cancelled. You have not been charged.', continueSession: false })
   })
 })
