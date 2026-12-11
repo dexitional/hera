@@ -107,60 +107,59 @@ export function SignInPanel({ initialCode }: { initialCode?: string }) {
   }, [])
 
   return (
-    <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-3xl border border-white/10 bg-white/[0.03] shadow-2xl lg:grid-cols-2">
-      {/* Brand side */}
-      <div className="relative overflow-hidden border-b border-white/10 p-6 sm:p-10 lg:border-b-0 lg:border-r animate-in fade-in slide-in-from-left-4 duration-700 ease-out fill-mode-both motion-reduce:animate-none">
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-br from-purple-500/20 via-transparent to-sky-500/10" />
+    // Centred on the screen: one card with the code boxes, and what the
+    // portal offers underneath.
+    <section aria-labelledby="nominee-sign-in" className="flex min-h-[calc(100svh-12rem)] w-full flex-col items-center justify-center py-6" data-nominee-sign-in>
+      <form
+        onSubmit={(e) => { e.preventDefault(); void signIn() }}
+        className="relative w-full max-w-md overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl backdrop-blur-sm sm:p-9 animate-in fade-in zoom-in-95 duration-500 ease-out fill-mode-both motion-reduce:animate-none"
+      >
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-24 mx-auto h-48 w-72 rounded-full bg-purple-500/20 blur-3xl" />
         <div className="relative">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-purple-200">
-            <ShieldCheck className="h-3.5 w-3.5" /> For nominees
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5">
+            <KeyRound className="h-6 w-6 text-purple-300" />
           </span>
-          <h1 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight sm:mt-5 sm:text-4xl">Your campaign, in one place.</h1>
-          <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300 max-sm:hidden!">
-            Follow your votes as they come in, share your voting page, and stay in touch with the organisers.
-          </p>
-          <ul className="mt-8 space-y-5 max-sm:hidden!">
-            {FEATURES.map((f, i) => (
-              <li key={f.title} className="flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both motion-reduce:animate-none" style={{ animationDelay: `${300 + i * 110}ms` }}>
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5">
-                  <f.icon className="h-5 w-5 text-purple-300" />
-                </span>
-                <span>
-                  <span className="block text-sm font-semibold text-white">{f.title}</span>
-                  <span className="block text-sm text-zinc-400">{f.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-
-      {/* Form side */}
-      <form onSubmit={(e) => { e.preventDefault(); void signIn() }} className="flex flex-col justify-center gap-6 p-6 sm:p-10 animate-in fade-in slide-in-from-right-4 duration-700 delay-150 ease-out fill-mode-both motion-reduce:animate-none">
-        <div>
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/5">
-            <KeyRound className="h-5 w-5 text-purple-300" />
+          <span className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-purple-200">
+            <ShieldCheck className="h-3.5 w-3.5" /> Nominee portal
           </span>
-          <h2 className="mt-4 text-xl font-bold text-white">Sign in with your access code</h2>
-          <p className="mt-1 text-sm text-zinc-400">Enter the 8-character code from your invite. Pasting works too.</p>
+          <h1 id="nominee-sign-in" className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">Enter your access code</h1>
+          <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-zinc-400">Use the 8-character code from your invite to open your nominee portal. Pasting works too.</p>
         </div>
 
-        <CodeInput value={code} onChange={(v) => { setCode(v); setError(null) }} onComplete={(v) => void signIn(v)} disabled={busy} />
+        <div className="relative mt-7 space-y-4 text-left">
+          <CodeInput value={code} onChange={(v) => { setCode(v); setError(null) }} onComplete={(v) => void signIn(v)} disabled={busy} />
 
-        {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-200">{error}</p>}
+          {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-3 text-sm text-red-200">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={busy || code.length !== LENGTH}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-purple-900/30 transition-colors hover:bg-purple-500 disabled:opacity-50"
-        >
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? 'Signing you in…' : 'Sign in'}
-        </button>
+          <button
+            type="submit"
+            disabled={busy || code.length !== LENGTH}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-purple-600 py-3.5 text-sm font-semibold text-white shadow-lg shadow-purple-900/30 transition-colors hover:bg-purple-500 disabled:opacity-50"
+          >
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? 'Signing you in…' : 'Sign in to the portal'}
+          </button>
+        </div>
 
-        <p className="text-xs leading-relaxed text-zinc-500">
+        <p className="relative mt-5 text-xs leading-relaxed text-zinc-500">
           Your code works like a password, so keep it private. Lost it? Ask the event organiser to send you a new one.
         </p>
       </form>
-    </div>
+
+      <ul className="mt-8 grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-3">
+        {FEATURES.map((f, i) => (
+          <li
+            key={f.title}
+            className="flex items-start gap-3 rounded-2xl border border-white/5 bg-white/[0.02] p-3.5 sm:flex-col sm:items-center sm:text-center animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-both motion-reduce:animate-none"
+            style={{ animationDelay: `${250 + i * 100}ms` }}
+          >
+            <f.icon className="h-5 w-5 shrink-0 text-purple-300" />
+            <span>
+              <span className="block text-sm font-semibold text-white">{f.title}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-zinc-400">{f.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
