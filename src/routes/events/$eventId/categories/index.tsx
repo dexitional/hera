@@ -3,7 +3,7 @@ import { getPublicEventFn } from "#/server/tenant-events";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { usesCategories } from "#/lib/event-types";
-import { ArrowLeft, ArrowRight, Search, ThumbsUp, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, LayoutGrid, Search, ThumbsUp, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { PanelSkeleton } from "#/components/ui/skeleton";
 import VotingClosedNotice from "#/components/event/VotingClosedNotice";
@@ -41,6 +41,8 @@ function RouteComponent() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const status = getEventStatus(event, new Date());
+  const nomineesLabel = (count: number) => `${count} ${count === 1 ? "Nominee" : "Nominees"}`;
+  const totalNominees = (event.categories ?? []).reduce((sum: number, c: any) => sum + (Number(c.contestantsCount) || 0), 0);
 
   const filteredCategories = (event.categories ?? []).filter((category: any) =>
     category.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -97,6 +99,10 @@ function RouteComponent() {
                   {event.categories.length} {event.categories.length === 1 ? "Category" : "Categories"}
                 </span>
               </div>
+              <div className="flex items-center gap-1.5 bg-slate-600/20 px-3 py-1.5 rounded-full backdrop-blur-sm" data-total-nominees>
+                <Users className="w-3.5 h-3.5 text-purple-400" />
+                <span className="text-xs sm:text-sm font-medium text-white">{nomineesLabel(totalNominees)}</span>
+              </div>
             </div>
 
             {isSearchOpen && (
@@ -142,6 +148,10 @@ function RouteComponent() {
                     <p className="text-sm text-zinc-300 mb-4 truncate">
                       {category.description}
                     </p>
+                    <span className="mb-4 w-fit px-3 py-1.5 bg-slate-600/20 rounded-full text-xs flex items-center gap-1.5 border border-slate-600/30" data-category-nominees>
+                      <LayoutGrid className="w-3.5 h-3.5 text-purple-400" />
+                      <span className="text-zinc-300">{nomineesLabel(Number(category.contestantsCount) || 0)}</span>
+                    </span>
                     {event.unitPrice != null && (
                       <p className="text-sm text-zinc-300">
                         Vote Price: <span className="text-white font-bold">GH₵{Number(event.unitPrice).toFixed(2)}</span>
