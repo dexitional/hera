@@ -9,6 +9,8 @@ import { detectGhMomoProvider } from '#/lib/momo-networks';
 
 export { detectGhMomoProvider, type MomoProvider } from '#/lib/momo-networks';
 
+const PAYSTACK_TIMEOUT_MS = 40_000;
+
 export type InitiateMomoChargeParams = {
   email: string;
   amountGhs: number;
@@ -34,6 +36,8 @@ export async function initiateMomoCharge(params: InitiateMomoChargeParams): Prom
 
   const response = await fetch('https://api.paystack.co/charge', {
     method: 'POST',
+    // A hung connection shouldn't keep the vote (and its charge lock) open forever.
+    signal: AbortSignal.timeout(PAYSTACK_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${secretKey}`,
       'Content-Type': 'application/json',
@@ -81,6 +85,8 @@ export async function submitMomoOtp(reference: string, otp: string): Promise<Ini
   if (!secretKey) throw new Error('Card/mobile money payments are not configured for this platform yet.');
   const response = await fetch('https://api.paystack.co/charge/submit_otp', {
     method: 'POST',
+    // A hung connection shouldn't keep the vote (and its charge lock) open forever.
+    signal: AbortSignal.timeout(PAYSTACK_TIMEOUT_MS),
     headers: { Authorization: `Bearer ${secretKey}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ otp, reference }),
   });
