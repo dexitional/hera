@@ -15,6 +15,40 @@ export type UssdStepResult = {
   nextState?: EventsVotingState;
 };
 
+/**
+ * Longest a USSD reply waits on Paystack before answering the gateway anyway.
+ * A Mobile Money charge waits on the network, and a voter's first payment is
+ * the slowest (new Paystack customer, often an SMS-code check, cold
+ * connection). Past the gateway's own timeout the phone shows an error even
+ * though the charge goes ahead, which is why a first try "fails" and the
+ * retry works. Paystack's answer is still handled when it lands: see
+ * finishLateCharge / finishLateOtp.
+ */
+const PAYSTACK_WAIT_MS = Number(process.env.USSD_PAYSTACK_WAIT_MS) || 5000;
+
+type Settled<T> = { ok: true; value: T } | { ok: false; error: any };
+
+/** Never rejects, so it can be raced now and finished later without an unhandled rejection. */
+function settle<T>(promise: Promise<T>): Promise<Settled<T>> {
+  return promise.then((value) => ({ ok: true as const, value }), (error) => ({ ok: false as const, error }));
+}
+
+/** The result if it settles within `ms`, otherwise null (the promise keeps running). */
+async function withinDeadline<T>(settling: Promise<Settled<T>>, ms: number): Promise<Settled<T> | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), ms);
+  });
+  try {
+    return await Promise.race([settling, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Paystack (or the network behind it) didn't answer at all, so a charge may exist. */
+const isTimeout = (err: any) => err?.name === 'TimeoutError' || err?.name === 'AbortError';
+
 /** Most nominees a 4-digit match will list for the voter to pick from. */
 const MAX_PICK = 5;
 
@@ -159,25 +193,35 @@ export async function handleEventsVotingStep(params: {
       }
       return retry('Enter the code from the Paystack SMS (numbers only):');
     }
-    try {
-      const result = await submitMomoOtp(state.reference, otp);
-      logOtpAge(state, net.id, result.status, result.displayText);
-      if (result.status === 'send_otp') {
-        if (state.attempts >= 1) {
-          await drop();
-          return { message: 'That code was not accepted. Dial again to restart your vote.', continueSession: false };
-        }
-        return retry('That code was not accepted. Check the Paystack SMS and enter the code again:');
-      }
-      // Accepted (or refused outright): either way this code is spent.
-      await clearPendingOtp(phoneNumber);
-      return chargeOutcome(net, result.status, result.displayText, state.totalAmount, state.voteCount);
-    } catch (err: any) {
+    const submitting = settle(submitMomoOtp(state.reference, otp));
+    const settled = await withinDeadline(submitting, PAYSTACK_WAIT_MS);
+    if (!settled) {
+      // Paystack is slow to take the code: answer the gateway now and finish
+      // when Paystack does. A refused code stays pending for a redial.
+      void submitting.then((late) => finishLateOtp(late, state, phoneNumber, net.id));
+      return {
+        message: `Code sent to Paystack.\nApprove the ${net.wallet} prompt with your PIN when it pops up.\nNo prompt in 2 minutes? Dial ${USSD_SHORTCODE} to enter the code again.`,
+        continueSession: false,
+      };
+    }
+    if (!settled.ok) {
       // Left pending on purpose: the voter can redial and try the same code.
-      console.error('USSD momo OTP submission failed:', err?.message);
-      logOtpAge(state, net.id, 'error', err?.message);
+      console.error('USSD momo OTP submission failed:', settled.error?.message);
+      logOtpAge(state, net.id, 'error', settled.error?.message);
       return { message: `Could not check the code right now. Dial ${USSD_SHORTCODE} again in a minute to enter it.`, continueSession: false };
     }
+    const result = settled.value;
+    logOtpAge(state, net.id, result.status, result.displayText);
+    if (result.status === 'send_otp') {
+      if (state.attempts >= 1) {
+        await drop();
+        return { message: 'That code was not accepted. Dial again to restart your vote.', continueSession: false };
+      }
+      return retry('That code was not accepted. Check the Paystack SMS and enter the code again:');
+    }
+    // Accepted (or refused outright): either way this code is spent.
+    await clearPendingOtp(phoneNumber);
+    return chargeOutcome(net, result.status, result.displayText, state.totalAmount, state.voteCount);
   }
 
   // Confirmation choice was just entered -- trigger the Mobile Money charge.
@@ -206,10 +250,10 @@ export async function handleEventsVotingStep(params: {
   }
 
   const net = momoNetworkFor(phoneNumber);
-  let charge;
-  try {
-    const chargeEmail = `ussd-${phoneNumber.replace(/[^0-9]/g, '')}-${Date.now().toString(36)}@heravote.com`;
-    charge = await initiateMomoCharge({
+  const chargeEmail = `ussd-${phoneNumber.replace(/[^0-9]/g, '')}-${Date.now().toString(36)}@heravote.com`;
+  const startedAt = Date.now();
+  const charging = settle(
+    initiateMomoCharge({
       email: chargeEmail,
       amountGhs: totalAmount,
       phone: phoneNumber,
@@ -220,12 +264,30 @@ export async function handleEventsVotingStep(params: {
         phone: phoneNumber,
         nomineeName: row.contestant.name,
       },
-    });
-  } catch (err: any) {
-    await releaseTransactionLock(phoneNumber);
-    console.error('USSD momo charge initiation failed:', err?.message);
+    }),
+  );
+  const settled = await withinDeadline(charging, PAYSTACK_WAIT_MS);
+
+  if (!settled) {
+    // Paystack is still working on it: answer the gateway before it times
+    // out, and pick the charge up when Paystack answers. If it wants an SMS
+    // code, that's saved by phone number, so the voter's redial resumes it.
+    void charging.then((late) =>
+      finishLateCharge(late, { phoneNumber, network: net.id, startedAt, voteCount, totalAmount, nomineeName: row.contestant.name }),
+    );
+    return {
+      message: `Your GHS ${totalAmount.toFixed(2)} payment is being set up.\nApprove the ${net.wallet} prompt with your PIN when it pops up.\nGot a Paystack SMS code instead? Dial ${USSD_SHORTCODE} to enter it.`,
+      continueSession: false,
+    };
+  }
+
+  logCharge(net.id, startedAt, false, settled.ok ? settled.value.status : 'error', settled.ok ? undefined : settled.error?.message);
+  if (!settled.ok) {
+    if (!isTimeout(settled.error)) await releaseTransactionLock(phoneNumber);
+    console.error('USSD momo charge initiation failed:', settled.error?.message);
     return { message: `Could not reach ${net.wallet} right now. Dial again in a few minutes.`, continueSession: false };
   }
+  const charge = settled.value;
 
   // Paystack wants the code it just texted the voter before it asks the
   // network to send the approval prompt: keep the session open for it.
@@ -283,6 +345,80 @@ export function logOtpAge(
     reason: reason ? String(reason).slice(0, 120) : undefined,
     reference: state.reference,
   })}`);
+}
+
+/**
+ * One line per Mobile Money charge: how long Paystack took to answer, and
+ * whether the USSD reply had to go out first (late). Tunes PAYSTACK_WAIT_MS:
+ *   pm2 logs | grep ussd-charge
+ */
+export function logCharge(network: string, startedAt: number, late: boolean, outcome: string, reason?: string): void {
+  console.info(`[ussd-charge] ${JSON.stringify({
+    ms: Date.now() - startedAt,
+    network,
+    outcome,
+    late,
+    reason: reason ? String(reason).slice(0, 120) : undefined,
+  })}`);
+}
+
+/**
+ * Paystack answered a charge after the USSD reply had already gone out.
+ * Declined: free the lock so the voter can try again. Wants an SMS code:
+ * save it by phone so the voter's redial resumes this charge. Prompt sent:
+ * nothing to do, the voter approves it on their phone.
+ */
+export async function finishLateCharge(
+  late: Settled<{ reference: string; status: string; displayText?: string }>,
+  ctx: { phoneNumber: string; network: string; startedAt: number; voteCount: number; totalAmount: number; nomineeName: string },
+): Promise<void> {
+  try {
+    logCharge(ctx.network, ctx.startedAt, true, late.ok ? late.value.status : 'error', late.ok ? undefined : late.error?.message);
+    if (!late.ok) {
+      // A timeout may still have created a charge: let the lock run out on its own.
+      if (!isTimeout(late.error)) await releaseTransactionLock(ctx.phoneNumber);
+      console.error('USSD momo charge initiation failed (late):', late.error?.message);
+      return;
+    }
+    if (late.value.status === 'send_otp') {
+      await setPendingOtp(ctx.phoneNumber, {
+        reference: late.value.reference,
+        voteCount: ctx.voteCount,
+        totalAmount: ctx.totalAmount,
+        attempts: 0,
+        nomineeName: ctx.nomineeName,
+        sentAt: Date.now(),
+      });
+    }
+  } catch (err: any) {
+    console.error('USSD late charge handling failed:', err?.message);
+  }
+}
+
+/**
+ * Paystack answered a submitted code after the USSD reply had gone out.
+ * Refused: count the attempt (or drop the charge after two) so a redial
+ * resumes it. Accepted: the code is spent. Unreachable: leave it pending.
+ */
+export async function finishLateOtp(
+  late: Settled<{ reference: string; status: string; displayText?: string }>,
+  state: Extract<EventsVotingState, { step: 'awaiting_otp' }>,
+  phoneNumber: string,
+  network: string,
+): Promise<void> {
+  try {
+    logOtpAge(state, network, late.ok ? late.value.status : 'error', late.ok ? late.value.displayText : late.error?.message);
+    if (!late.ok) return;
+    if (late.value.status === 'send_otp') {
+      const { step: _step, resumed: _resumed, ...pending } = state;
+      if (state.attempts >= 1) await discardPendingOtp(phoneNumber);
+      else await updatePendingOtp(phoneNumber, { ...pending, attempts: state.attempts + 1 });
+      return;
+    }
+    await clearPendingOtp(phoneNumber);
+  } catch (err: any) {
+    console.error('USSD late code handling failed:', err?.message);
+  }
 }
 
 /** Drops a charge still waiting for its code (voter chose to start over). */

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const nominee = {
   contestant: { id: 'c1', code: '23445', name: 'Ama Mensah' },
@@ -227,5 +227,128 @@ describe('code-age logging', () => {
     await handleEventsVotingStep({ state: { ...otpState, sentAt: Date.now() }, latestInput: '123456', phoneNumber })
     expect(String(info.mock.calls[0][0])).toContain('"outcome":"error"')
     vi.restoreAllMocks()
+  })
+})
+
+describe('slow Paystack responses', () => {
+  // A promise the test resolves or rejects when it wants Paystack to answer.
+  function deferred<T>() {
+    let resolve!: (v: T) => void, reject!: (e: any) => void
+    const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej })
+    return { promise, resolve, reject }
+  }
+  const flush = () => vi.advanceTimersByTimeAsync(0)
+  const lock = vi.mocked(releaseTransactionLock)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'info').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('answers the gateway within 5s and saves a late SMS-code request for the redial', async () => {
+    const paystack = deferred<any>()
+    charge.mockReturnValue(paystack.promise)
+    const pendingStep = confirm()
+    await vi.advanceTimersByTimeAsync(5000)
+    const step = await pendingStep
+    expect(step.continueSession).toBe(false)
+    expect(step.message).toBe('Your GHS 5.00 payment is being set up.\nApprove the Telecel Cash prompt with your PIN when it pops up.\nGot a Paystack SMS code instead? Dial *928*330# to enter it.')
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+
+    paystack.resolve({ reference: 'ref_late', status: 'send_otp', displayText: '' })
+    await flush()
+    expect(pendingStore.get(phoneNumber)).toMatchObject({ reference: 'ref_late', voteCount: 5, totalAmount: 5, attempts: 0, nomineeName: 'Ama Mensah' })
+    const resumed = await resumePendingOtp(phoneNumber)
+    expect(resumed!.message).toMatch(/^Pending vote: 5 votes for Ama Mensah/)
+    expect(String(vi.mocked(console.info).mock.calls.at(-1)?.[0])).toMatch(/^\[ussd-charge\] .*"outcome":"send_otp","late":true/)
+  })
+
+  it('frees the lock when a late charge is declined', async () => {
+    const paystack = deferred<any>()
+    charge.mockReturnValue(paystack.promise)
+    const pendingStep = confirm()
+    await vi.advanceTimersByTimeAsync(5000)
+    await pendingStep
+    expect(lock).not.toHaveBeenCalled()
+    paystack.reject(new Error('Declined'))
+    await flush()
+    expect(lock).toHaveBeenCalledWith(phoneNumber)
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+  })
+
+  it('keeps the lock when Paystack never answered (a charge may exist)', async () => {
+    const paystack = deferred<any>()
+    charge.mockReturnValue(paystack.promise)
+    const pendingStep = confirm()
+    await vi.advanceTimersByTimeAsync(5000)
+    await pendingStep
+    paystack.reject(Object.assign(new Error('timed out'), { name: 'TimeoutError' }))
+    await flush()
+    expect(lock).not.toHaveBeenCalled()
+  })
+
+  it('does nothing extra when a late charge sends the prompt', async () => {
+    const paystack = deferred<any>()
+    charge.mockReturnValue(paystack.promise)
+    const pendingStep = confirm()
+    await vi.advanceTimersByTimeAsync(5000)
+    await pendingStep
+    paystack.resolve({ reference: 'ref_ok', status: 'pay_offline', displayText: '' })
+    await flush()
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+    expect(lock).not.toHaveBeenCalled()
+  })
+
+  it('still replies in the same session when Paystack is quick', async () => {
+    charge.mockImplementation(() => new Promise((res) => setTimeout(() => res({ reference: 'ref_fast', status: 'send_otp', displayText: '' }), 4000)))
+    const pendingStep = confirm()
+    await vi.advanceTimersByTimeAsync(4000)
+    const step = await pendingStep
+    expect(step.continueSession).toBe(true)
+    expect(step.message).toMatch(/^Paystack has sent you a code by SMS/)
+  })
+
+  it('answers within 5s when the code submission is slow, and counts a late refusal', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    const paystack = deferred<any>()
+    submitOtp.mockReturnValue(paystack.promise)
+    const pendingStep = handleEventsVotingStep({ state: otpState, latestInput: '123456', phoneNumber })
+    await vi.advanceTimersByTimeAsync(5000)
+    const step = await pendingStep
+    expect(step.continueSession).toBe(false)
+    expect(step.message).toMatch(/^Code sent to Paystack\.\nApprove the Telecel Cash prompt/)
+    paystack.resolve({ reference: 'ref_1', status: 'send_otp', displayText: 'Invalid OTP' })
+    await flush()
+    expect(pendingStore.get(phoneNumber).attempts).toBe(1)
+  })
+
+  it('clears the pending code when a late submission is accepted', async () => {
+    pendingStore.set(phoneNumber, pendingOf)
+    const paystack = deferred<any>()
+    submitOtp.mockReturnValue(paystack.promise)
+    const pendingStep = handleEventsVotingStep({ state: otpState, latestInput: '123456', phoneNumber })
+    await vi.advanceTimersByTimeAsync(5000)
+    await pendingStep
+    paystack.resolve({ reference: 'ref_1', status: 'pay_offline', displayText: '' })
+    await flush()
+    expect(pendingStore.has(phoneNumber)).toBe(false)
+  })
+
+  it('fits the late replies on one USSD screen on every network', async () => {
+    for (const phone of ['233241234567', '233501234567', '233271234567']) {
+      charge.mockReturnValue(new Promise(() => {}))
+      const p1 = handleEventsVotingStep({ state: { step: 'awaiting_confirm', code: '23445', voteCount: 1000 }, latestInput: '1', phoneNumber: phone })
+      await vi.advanceTimersByTimeAsync(5000)
+      expect((await p1).message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
+      submitOtp.mockReturnValue(new Promise(() => {}))
+      const p2 = handleEventsVotingStep({ state: otpState, latestInput: '123456', phoneNumber: phone })
+      await vi.advanceTimersByTimeAsync(5000)
+      expect((await p2).message.length).toBeLessThanOrEqual(USSD_SCREEN_LIMIT)
+    }
   })
 })
